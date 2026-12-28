@@ -3,7 +3,6 @@ package api
 import (
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -15,7 +14,6 @@ import (
 func newUsageServiceTestServer(t *testing.T) *Server {
 	t.Helper()
 	t.Setenv("MANAGEMENT_PASSWORD", "test-management-key")
-	t.Setenv("USAGE_DB_PATH", filepath.Join(t.TempDir(), "usage.sqlite"))
 	server := newTestServer(t)
 	server.usage.SetEnabled(true)
 	return server

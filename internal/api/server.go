@@ -262,7 +262,7 @@ func NewServer(cfg *config.Config, authManager *auth.Manager, accessManager *sdk
 	// to a local SQLite database so the bundled panel can show statistics without
 	// a separate Usage Service process.
 	s.startedAt = time.Now().UnixMilli()
-	s.usageDBPath = resolveUsageDBPath(configFilePath, cfg)
+	s.usageDBPath = resolveUsageDBPath(cfg)
 	s.usage = usagestore.NewRecorder(func() (*usagestore.Store, error) {
 		return usagestore.Open(s.usageDBPath)
 	}, s.authSnapshotResolver(authManager))

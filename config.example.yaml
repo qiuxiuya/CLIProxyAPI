@@ -110,6 +110,7 @@ server:
     # Disable local bbolt KV persistence and fall back to in-memory maps (default: false).
     disabled: false
     # File path for the bbolt database (default: "<auth-dir>/kv.db" when empty).
+    # The embedded usage database (usage.sqlite) is stored in the same directory.
     path: ""
     # Global TTL for cached thought signatures and Antigravity thought-signature ownership leases
     # (Go duration string with whole-second precision, minimum "1s", e.g. "24h", "168h", "720h"; default: "168h").
@@ -1519,9 +1520,8 @@ observability:
     redis-usage-queue-retention-seconds: 60
 
     # Embedded usage statistics: request monitoring data is persisted to a local SQLite database
-    # and served by the built-in management panel. Like the KV store, it uses the "data" layout:
-    # alongside server.kv-store.path when that is set, else <config-dir>/data/usage.sqlite.
-    # Override the location with USAGE_DB_PATH (full path) or USAGE_DATA_DIR (directory).
+    # and served by the built-in management panel. usage.sqlite shares the KV store directory
+    # (server.kv-store.path); when that path is empty it sits next to kv.db in the auth dir.
 
   # Enable pprof HTTP debug server (host:port). Keep it bound to localhost for safety.
   pprof:

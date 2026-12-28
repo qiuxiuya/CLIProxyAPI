@@ -11,56 +11,30 @@ import (
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
-const (
-	usageDBFileName     = "usage.sqlite"
-	defaultUsageDataDir = "data"
-)
+const usageDBFileName = "usage.sqlite"
 
 // resolveUsageDBPath resolves where the embedded usage SQLite database lives.
-// It follows the same "data" layout as the local KV store: an explicit
-// kv-store.path keeps usage.sqlite in the same directory, and otherwise the
-// database lives under "<config dir>/data/usage.sqlite" (falling back to
-// "./data/usage.sqlite" when no config file is known).
-// Priority: USAGE_DB_PATH > USAGE_DATA_DIR > kv-store.path dir > <config dir>/data.
-func resolveUsageDBPath(configFilePath string, cfg *config.Config) string {
-	if explicit := strings.TrimSpace(os.Getenv("USAGE_DB_PATH")); explicit != "" {
-		return cleanUsagePath(explicit)
-	}
-	if dataDir := strings.TrimSpace(os.Getenv("USAGE_DATA_DIR")); dataDir != "" {
-		return filepath.Join(cleanUsagePath(dataDir), usageDBFileName)
-	}
-	if cfg != nil {
-		if kvPath := strings.TrimSpace(cfg.KVStore.Path); kvPath != "" {
-			return filepath.Join(cleanUsagePath(filepath.Dir(kvPath)), usageDBFileName)
+// It shares the local KV store's directory, controlled by the single
+// server.kv-store.path option: usage.sqlite sits next to kv.db.
+func resolveUsageDBPath(cfg *config.Config) string {
+	kvPath := cfg.EffectiveKVStorePath()
+	kvDir := filepath.Dir(expandUsageTilde(kvPath))
+	if !filepath.IsAbs(kvDir) {
+		if abs, errAbs := filepath.Abs(kvDir); errAbs == nil {
+			kvDir = abs
 		}
 	}
-	baseDir := strings.TrimSpace(configFilePath)
-	if baseDir != "" {
-		if info, errStat := os.Stat(baseDir); errStat == nil && info.IsDir() {
-			baseDir = baseDir
-		} else {
-			baseDir = filepath.Dir(baseDir)
-		}
-	}
-	if baseDir == "" {
-		baseDir = "."
-	}
-	return filepath.Join(cleanUsagePath(baseDir), defaultUsageDataDir, usageDBFileName)
+	return filepath.Join(filepath.Clean(kvDir), usageDBFileName)
 }
 
-func cleanUsagePath(path string) string {
+func expandUsageTilde(path string) string {
 	expanded := strings.TrimSpace(path)
 	if strings.HasPrefix(expanded, "~") {
 		if home, errHome := os.UserHomeDir(); errHome == nil {
 			expanded = filepath.Join(home, strings.TrimLeft(expanded, "~/"))
 		}
 	}
-	if !filepath.IsAbs(expanded) {
-		if abs, errAbs := filepath.Abs(expanded); errAbs == nil {
-			expanded = abs
-		}
-	}
-	return filepath.Clean(expanded)
+	return expanded
 }
 
 // authSnapshotResolver returns a resolver that maps auth indices to credential
