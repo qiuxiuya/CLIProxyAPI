@@ -1,9 +1,9 @@
 name: docker-image
 
+# Docker image publishing is disabled. The workflow is kept for manual use only
+# and no longer runs automatically when release tags are pushed.
 on:
-  push:
-    tags:
-      - v*
+  workflow_dispatch:
 
 env:
   APP_NAME: CLIProxyAPI
