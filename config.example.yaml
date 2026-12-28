@@ -1519,9 +1519,9 @@ observability:
     redis-usage-queue-retention-seconds: 60
 
     # Embedded usage statistics: request monitoring data is persisted to a local SQLite database
-    # and served by the built-in management panel. Override the database location with
-    # USAGE_DB_PATH (full path) or USAGE_DATA_DIR (directory containing usage.sqlite).
-    # Default path: <config dir>/usage.sqlite (or $WRITABLE_PATH/usage.sqlite when set).
+    # and served by the built-in management panel. Like the KV store, it uses the "data" layout:
+    # alongside server.kv-store.path when that is set, else <config-dir>/data/usage.sqlite.
+    # Override the location with USAGE_DB_PATH (full path) or USAGE_DATA_DIR (directory).
 
   # Enable pprof HTTP debug server (host:port). Keep it bound to localhost for safety.
   pprof:

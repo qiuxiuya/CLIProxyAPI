@@ -139,7 +139,7 @@ CLIProxyAPI 用户手册： [https://help.router-for.me/](https://help.router-fo
 
 ## 使用量统计
 
-CLIProxyAPI 现已内置管理面板与用量统计：面板由 `/management.html` 提供，请求用量会持久化到本地 SQLite 数据库（`usage.sqlite`，可用 `USAGE_DB_PATH` 或 `USAGE_DATA_DIR` 覆盖），并通过 `/v0/management/usage/*`、`/v0/management/model-prices`、`/v0/management/api-key-aliases` 管理接口对外提供，无需单独部署 Usage Service。可在面板的「请求监控」开关中启停持久化。
+CLIProxyAPI 现已内置管理面板与用量统计：面板由 `/management.html` 提供，请求用量会持久化到本地 SQLite 数据库（默认位于配置文件同级的 `data/usage.sqlite`；配置了 `server.kv-store.path` 时与 `kv.db` 同目录；也可用 `USAGE_DB_PATH` 或 `USAGE_DATA_DIR` 覆盖），并通过 `/v0/management/usage/*`、`/v0/management/model-prices`、`/v0/management/api-key-aliases` 管理接口对外提供，无需单独部署 Usage Service。可在面板的「请求监控」开关中启停持久化。
 
 同时仍可使用以下外部项目：
 

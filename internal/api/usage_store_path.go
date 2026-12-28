@@ -8,15 +8,20 @@ import (
 
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/usagestore"
-	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
 	coreauth "github.com/router-for-me/CLIProxyAPI/v8/sdk/cliproxy/auth"
 )
 
-const usageDBFileName = "usage.sqlite"
+const (
+	usageDBFileName     = "usage.sqlite"
+	defaultUsageDataDir = "data"
+)
 
 // resolveUsageDBPath resolves where the embedded usage SQLite database lives.
-// Priority: USAGE_DB_PATH > USAGE_DATA_DIR > WRITABLE_PATH/usage.sqlite >
-// directory of config.yaml > auth dir.
+// It follows the same "data" layout as the local KV store: an explicit
+// kv-store.path keeps usage.sqlite in the same directory, and otherwise the
+// database lives under "<config dir>/data/usage.sqlite" (falling back to
+// "./data/usage.sqlite" when no config file is known).
+// Priority: USAGE_DB_PATH > USAGE_DATA_DIR > kv-store.path dir > <config dir>/data.
 func resolveUsageDBPath(configFilePath string, cfg *config.Config) string {
 	if explicit := strings.TrimSpace(os.Getenv("USAGE_DB_PATH")); explicit != "" {
 		return cleanUsagePath(explicit)
@@ -24,29 +29,35 @@ func resolveUsageDBPath(configFilePath string, cfg *config.Config) string {
 	if dataDir := strings.TrimSpace(os.Getenv("USAGE_DATA_DIR")); dataDir != "" {
 		return filepath.Join(cleanUsagePath(dataDir), usageDBFileName)
 	}
-	if writable := util.WritablePath(); writable != "" {
-		return filepath.Join(writable, usageDBFileName)
-	}
-	if configFilePath = strings.TrimSpace(configFilePath); configFilePath != "" {
-		base := filepath.Dir(configFilePath)
-		if info, errStat := os.Stat(configFilePath); errStat == nil && info.IsDir() {
-			base = configFilePath
-		}
-		return filepath.Join(base, usageDBFileName)
-	}
 	if cfg != nil {
-		if authDir, errResolve := util.ResolveAuthDir(cfg.AuthDir); errResolve == nil && authDir != "" {
-			return filepath.Join(authDir, usageDBFileName)
+		if kvPath := strings.TrimSpace(cfg.KVStore.Path); kvPath != "" {
+			return filepath.Join(cleanUsagePath(filepath.Dir(kvPath)), usageDBFileName)
 		}
 	}
-	return filepath.Join("data", usageDBFileName)
+	baseDir := strings.TrimSpace(configFilePath)
+	if baseDir != "" {
+		if info, errStat := os.Stat(baseDir); errStat == nil && info.IsDir() {
+			baseDir = baseDir
+		} else {
+			baseDir = filepath.Dir(baseDir)
+		}
+	}
+	if baseDir == "" {
+		baseDir = "."
+	}
+	return filepath.Join(cleanUsagePath(baseDir), defaultUsageDataDir, usageDBFileName)
 }
 
 func cleanUsagePath(path string) string {
-	expanded := path
+	expanded := strings.TrimSpace(path)
 	if strings.HasPrefix(expanded, "~") {
 		if home, errHome := os.UserHomeDir(); errHome == nil {
 			expanded = filepath.Join(home, strings.TrimLeft(expanded, "~/"))
+		}
+	}
+	if !filepath.IsAbs(expanded) {
+		if abs, errAbs := filepath.Abs(expanded); errAbs == nil {
+			expanded = abs
 		}
 	}
 	return filepath.Clean(expanded)

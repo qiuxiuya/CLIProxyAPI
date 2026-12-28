@@ -147,7 +147,8 @@ see [MANAGEMENT_API.md](https://help.router-for.me/management/api)
 
 CLIProxyAPI now bundles an embedded management panel and built-in usage statistics:
 the panel is served at `/management.html`, and request usage is persisted to a
-local SQLite database (`usage.sqlite`, configurable via `USAGE_DB_PATH` or
+local SQLite database (under `data/usage.sqlite` next to the config file, or next
+to `server.kv-store.path` when that is set; overridable via `USAGE_DB_PATH` or
 `USAGE_DATA_DIR`) and exposed through the management API under
 `/v0/management/usage/*`, `/v0/management/model-prices`, and
 `/v0/management/api-key-aliases`. No separate Usage Service is required. Enable
