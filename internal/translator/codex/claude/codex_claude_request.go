@@ -66,6 +66,12 @@ func ConvertClaudeRequestToResponses(modelName string, inputRawJSON []byte, stre
 	return convertClaudeRequestToCodex(modelName, inputRawJSON, stream, false, false, false)
 }
 
+// ConvertClaudeRequestToResponsesWithCompatContext preserves assistant thinking
+// blocks with empty or unknown-format signatures for configured compatibility endpoints.
+func ConvertClaudeRequestToResponsesWithCompatContext(ctx context.Context, modelName string, inputRawJSON []byte, stream bool) ([]byte, error) {
+	return convertClaudeRequestToCodex(modelName, inputRawJSON, stream, false, true, false)
+}
+
 // shouldEmitCodexAssistantPhase reports whether inferred assistant message phases
 // ("commentary" / "final_answer") should be written for the resolved target model.
 // Explicit OpenAI/Codex GPT models always receive inferred phases; unmapped

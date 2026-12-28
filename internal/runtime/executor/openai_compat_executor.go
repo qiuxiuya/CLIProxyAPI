@@ -133,6 +133,9 @@ func (e *OpenAICompatExecutor) executeWithCredentials(ctx context.Context, auth 
 	}
 
 	baseModel := thinking.ParseSuffix(req.Model).ModelName
+	if opts.Alt != "responses/compact" && openAICompatUsesResponsesAPI(compat, req, opts) {
+		return e.executeResponsesAPINonStream(ctx, auth, req, opts, baseURL, apiKey, compat, baseModel)
+	}
 
 	reporter := helps.NewExecutorUsageReporter(ctx, e, baseModel, auth)
 	defer reporter.TrackFailure(ctx, &err)
@@ -389,6 +392,9 @@ func (e *OpenAICompatExecutor) executeStreamWithCredentials(ctx context.Context,
 	}
 
 	baseModel := thinking.ParseSuffix(req.Model).ModelName
+	if opts.Alt != "responses/compact" && openAICompatUsesResponsesAPI(compat, req, opts) {
+		return e.executeResponsesAPIStream(ctx, auth, req, opts, baseURL, apiKey, compat, baseModel)
+	}
 
 	reporter := helps.NewExecutorUsageReporter(ctx, e, baseModel, auth)
 	defer reporter.TrackFailure(ctx, &err)
@@ -958,6 +964,11 @@ func (e *OpenAICompatExecutor) CountTokens(ctx context.Context, auth *cliproxyau
 		}
 	}
 	baseModel := thinking.ParseSuffix(req.Model).ModelName
+	baseURL, _ := e.resolveCredentials(auth)
+	compat := e.resolveCompatConfig(auth, req)
+	if opts.Alt != "responses/compact" && openAICompatUsesResponsesAPI(compat, req, opts) {
+		return e.countResponsesAPITokens(ctx, auth, req, opts, compat, baseURL, baseModel)
+	}
 
 	from := opts.SourceFormat
 	responseFormat := cliproxyexecutor.ResponseFormatOrSource(opts)
@@ -1094,6 +1105,14 @@ func openAICompatRequestedImageCount(payload []byte, contentType string) int64 {
 		_ = part.Close()
 	}
 	return 1
+}
+
+// openAICompatUsesResponsesAPI reports whether this OpenAI-compatible
+// provider/model forces the standard OpenAI Responses API upstream.
+func openAICompatUsesResponsesAPI(compat *config.OpenAICompatibility, req cliproxyexecutor.Request, opts cliproxyexecutor.Options) bool {
+	baseModel := thinking.ParseSuffix(req.Model).ModelName
+	requestedModel := helps.PayloadRequestedModel(opts, req.Model)
+	return helps.ShouldUseResponsesAPIForModel(compat, baseModel, requestedModel)
 }
 
 func openAICompatImageEndpointPath(opts cliproxyexecutor.Options) string {
@@ -1301,6 +1320,7 @@ func (e *OpenAICompatExecutor) resolveCompatConfig(auth *cliproxyauth.Auth, req 
 		// non-secret options belong to the credential selected for this attempt.
 		var options struct {
 			SupportPromptCacheKey bool                              `json:"support-prompt-cache-key"`
+			Response              bool                              `json:"response"`
 			Models                []config.OpenAICompatibilityModel `json:"models"`
 		}
 		present := false
@@ -1315,6 +1335,12 @@ func (e *OpenAICompatExecutor) resolveCompatConfig(auth *cliproxyauth.Auth, req 
 				present = true
 			}
 		}
+		if raw, exists := auth.Attributes["response_api"]; exists {
+			if value, errParse := strconv.ParseBool(raw); errParse == nil {
+				options.Response = value
+				present = true
+			}
+		}
 		if model, ok := cliproxyauth.ResolvedHomeModelOptions(req); ok {
 			options.Models = []config.OpenAICompatibilityModel{model}
 			present = true
@@ -1323,6 +1349,7 @@ func (e *OpenAICompatExecutor) resolveCompatConfig(auth *cliproxyauth.Auth, req 
 			return &config.OpenAICompatibility{
 				Name:                  auth.Attributes["compat_name"],
 				SupportPromptCacheKey: options.SupportPromptCacheKey,
+				Response:              options.Response,
 				Models:                options.Models,
 			}
 		}

@@ -1499,6 +1499,10 @@ type OpenAICompatibility struct {
 
 	// RequestScopedErrors configures custom classification rules for upstream errors.
 	RequestScopedErrors []RequestScopedErrorRule `yaml:"request-scoped-errors,omitempty" json:"request-scoped-errors,omitempty"`
+
+	// Response makes every upstream request use the standard OpenAI Responses API
+	// (/responses), regardless of the downstream client protocol.
+	Response bool `yaml:"response,omitempty" json:"response,omitempty"`
 }
 
 // CompatibilityIdentity returns the fields used to select a provider group.
@@ -1562,6 +1566,10 @@ type OpenAICompatibilityModel struct {
 	// UseMaxCompletionTokens emits max_completion_tokens instead of legacy max_tokens for this model.
 	// Default false preserves max_tokens for older compatible upstreams.
 	UseMaxCompletionTokens bool `yaml:"use-max-completion-tokens,omitempty" json:"use-max-completion-tokens,omitempty"`
+
+	// Response forces the standard OpenAI Responses API (/responses) upstream for this model,
+	// regardless of the downstream client protocol. The provider-level field applies to all models.
+	Response bool `yaml:"response,omitempty" json:"response,omitempty"`
 
 	// Thinking configures the thinking/reasoning capability for this model.
 	// If nil, the model defaults to level-based reasoning with levels ["low", "medium", "high"].

@@ -66,6 +66,12 @@ func ApplyCompatibilityOptions(supportPromptCacheKey bool, attrs map[string]stri
 	attrs["support_prompt_cache_key"] = strconv.FormatBool(supportPromptCacheKey)
 }
 
+// ApplyCompatibilityResponseOptions projects whether an OpenAI-compatible provider forces
+// the standard OpenAI Responses API upstream for every downstream protocol.
+func ApplyCompatibilityResponseOptions(response bool, attrs map[string]string) {
+	attrs["response_api"] = strconv.FormatBool(response)
+}
+
 // ApplyAccountID projects the optional configured logical account identifier
 // without affecting credential identity or routing.
 func ApplyAccountID(accountID string, attrs map[string]string) {
@@ -194,6 +200,7 @@ func ApplyStoredOptions(provider string, options map[string]any, attrs map[strin
 		AccountID             string `json:"account-id"`
 		Weight                *int   `json:"weight"`
 		SupportPromptCacheKey *bool  `json:"support-prompt-cache-key"`
+		Response              *bool  `json:"response"`
 	}
 	if err = json.Unmarshal(data, &common); err != nil {
 		return err
@@ -209,6 +216,8 @@ func ApplyStoredOptions(provider string, options map[string]any, attrs map[strin
 			case "websockets", "http-to-websockets", "allow-vertex-signatures", "rebuild-mid-system-message", "native-tool-search",
 				"experimental-cch-signing", "stream-function-call-arguments", "interactions":
 				delete(attrs, strings.ReplaceAll(field, "-", "_"))
+			case "response":
+				delete(attrs, "response_api")
 			case "alpha-search":
 				delete(attrs, auth.AttributeCodexAlphaSearch)
 			}
@@ -223,6 +232,9 @@ func ApplyStoredOptions(provider string, options map[string]any, attrs map[strin
 	}
 	if common.SupportPromptCacheKey != nil {
 		ApplyCompatibilityOptions(*common.SupportPromptCacheKey, attrs)
+	}
+	if common.Response != nil {
+		ApplyCompatibilityResponseOptions(*common.Response, attrs)
 	}
 	ApplyWeight(common.Weight, attrs)
 	if rules, ok := options["request-scoped-errors"]; ok && rules != nil {

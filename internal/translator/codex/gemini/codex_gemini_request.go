@@ -34,7 +34,17 @@ import (
 //
 // Returns:
 //   - []byte: The transformed request data in Codex API format
-func ConvertGeminiRequestToCodex(modelName string, inputRawJSON []byte, _ bool) ([]byte, error) {
+func ConvertGeminiRequestToCodex(modelName string, inputRawJSON []byte, stream bool) ([]byte, error) {
+	return convertGeminiRequestToCodex(modelName, inputRawJSON, stream, true)
+}
+
+// ConvertGeminiRequestToResponses converts a Gemini request to the standard
+// OpenAI Responses API without Codex wire defaults.
+func ConvertGeminiRequestToResponses(modelName string, inputRawJSON []byte, stream bool) ([]byte, error) {
+	return convertGeminiRequestToCodex(modelName, inputRawJSON, stream, false)
+}
+
+func convertGeminiRequestToCodex(modelName string, inputRawJSON []byte, stream, codex bool) ([]byte, error) {
 	rawJSON := inputRawJSON
 	// Base template
 	outDoc := ojson.NewDocString(`{"model":"","instructions":"","input":[]}`)
@@ -89,7 +99,11 @@ func ConvertGeminiRequestToCodex(modelName string, inputRawJSON []byte, _ bool) 
 
 	// Model
 	_ = outDoc.Set("model", modelName)
-	if serviceTier := translatorcommon.NormalizeCodexServiceTier(root.Get("service_tier")); serviceTier != "" {
+	serviceTier := translatorcommon.NormalizeResponsesServiceTier(root.Get("service_tier"))
+	if codex {
+		serviceTier = translatorcommon.NormalizeCodexServiceTier(root.Get("service_tier"))
+	}
+	if serviceTier != "" {
 		_ = outDoc.Set("service_tier", serviceTier)
 	}
 
@@ -350,7 +364,9 @@ func ConvertGeminiRequestToCodex(modelName string, inputRawJSON []byte, _ bool) 
 	}
 
 	// Fixed flags aligning with Codex expectations
-	_ = outDoc.Set("parallel_tool_calls", true)
+	if codex {
+		_ = outDoc.Set("parallel_tool_calls", true)
+	}
 	setCodexToolChoiceFromGeminiToolConfigDoc(outDoc, hasTools, shortMap, geminiFunctionCallingConfig(root))
 
 	genConfig := root.Get("generationConfig")
@@ -392,16 +408,18 @@ func ConvertGeminiRequestToCodex(modelName string, inputRawJSON []byte, _ bool) 
 			}
 		}
 	}
-	if !effortSet {
+	if !effortSet && codex {
 		// No thinking config, set default effort
 		_ = outDoc.Set("reasoning.effort", "medium")
 	}
 	// OpenAI documents reasoning summaries as explicit opt-in output. Leave
 	// reasoning.summary to the source request's canonical summary intent instead
 	// of coupling it to reasoning effort.
-	_ = outDoc.Set("stream", true)
-	_ = outDoc.Set("store", false)
-	_ = outDoc.Set("include", []string{"reasoning.encrypted_content"})
+	_ = outDoc.Set("stream", codex || stream)
+	if codex {
+		_ = outDoc.Set("store", false)
+		_ = outDoc.Set("include", []string{"reasoning.encrypted_content"})
+	}
 
 	return outDoc.Bytes(), nil
 }
