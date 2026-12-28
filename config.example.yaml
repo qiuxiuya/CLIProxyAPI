@@ -1518,6 +1518,11 @@ observability:
     # Default: 60. Max: 3600.
     redis-usage-queue-retention-seconds: 60
 
+    # Embedded usage statistics: request monitoring data is persisted to a local SQLite database
+    # and served by the built-in management panel. Override the database location with
+    # USAGE_DB_PATH (full path) or USAGE_DATA_DIR (directory containing usage.sqlite).
+    # Default path: <config dir>/usage.sqlite (or $WRITABLE_PATH/usage.sqlite when set).
+
   # Enable pprof HTTP debug server (host:port). Keep it bound to localhost for safety.
   pprof:
     enable: false

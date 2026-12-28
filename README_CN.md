@@ -139,7 +139,9 @@ CLIProxyAPI 用户手册： [https://help.router-for.me/](https://help.router-fo
 
 ## 使用量统计
 
-自v6.10.0版本以后，CLIProxyAPI及 [CPAMC](https://github.com/router-for-me/Cli-Proxy-API-Management-Center) 项目不再预置数据统计功能，如果有数据统计需求的请使用以下项目：
+CLIProxyAPI 现已内置管理面板与用量统计：面板由 `/management.html` 提供，请求用量会持久化到本地 SQLite 数据库（`usage.sqlite`，可用 `USAGE_DB_PATH` 或 `USAGE_DATA_DIR` 覆盖），并通过 `/v0/management/usage/*`、`/v0/management/model-prices`、`/v0/management/api-key-aliases` 管理接口对外提供，无需单独部署 Usage Service。可在面板的「请求监控」开关中启停持久化。
+
+同时仍可使用以下外部项目：
 
 ### [CPA Usage Keeper](https://github.com/Willxup/cpa-usage-keeper)
 

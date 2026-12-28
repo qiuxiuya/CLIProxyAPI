@@ -29,6 +29,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/managementasset"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/pluginhost"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/redisqueue"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/usagestore"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/wstunnel"
 	sdkaccess "github.com/router-for-me/CLIProxyAPI/v8/sdk/access"
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/api/handlers"
@@ -91,6 +92,13 @@ type Server struct {
 	// management handler
 	mgmt   *managementHandlers.Handler
 	mgmtV8 *managementv8.Handler
+
+	// usage is the embedded usage statistics recorder backed by SQLite.
+	usage *usagestore.Recorder
+	// usageDBPath is the resolved SQLite path for embedded usage statistics.
+	usageDBPath string
+	// startedAt records server start time in milliseconds for the embedded panel.
+	startedAt int64
 
 	// pluginHost owns dynamic plugin Management API route dispatch.
 	pluginHost *pluginhost.Host
@@ -250,6 +258,16 @@ func NewServer(cfg *config.Config, authManager *auth.Manager, accessManager *sdk
 	auth.SetTransientErrorCooldownSeconds(cfg.TransientErrorCooldownSeconds)
 	applySignatureCacheConfig(nil, cfg)
 	applyClaudeToolSearchConfig(cfg)
+	// Initialize the embedded usage statistics recorder. It persists usage events
+	// to a local SQLite database so the bundled panel can show statistics without
+	// a separate Usage Service process.
+	s.startedAt = time.Now().UnixMilli()
+	s.usageDBPath = resolveUsageDBPath(configFilePath, cfg)
+	s.usage = usagestore.NewRecorder(func() (*usagestore.Store, error) {
+		return usagestore.Open(s.usageDBPath)
+	}, s.authSnapshotResolver(authManager))
+	s.usage.SetEnabled(!cfg.Home.Enabled)
+	usagestore.RegisterRecorder(s.usage)
 	// Initialize management handler
 	s.mgmt = managementHandlers.NewHandler(cfg, configFilePath, authManager)
 	s.mgmtV8 = managementv8.NewHandler(authManager)
@@ -513,6 +531,9 @@ func (s *Server) Stop(ctx context.Context) error {
 	}
 	if s.tunnelHub != nil {
 		s.tunnelHub.Close()
+	}
+	if s.usage != nil {
+		usagestore.UnregisterRecorder(s.usage)
 	}
 	if errCloseServer != nil {
 		return fmt.Errorf("failed to shutdown HTTP server: %v", errCloseServer)

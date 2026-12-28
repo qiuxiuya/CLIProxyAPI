@@ -22,6 +22,8 @@ objectstore/*
 
 # Static assets
 static/*
+web/node_modules
+web/dist
 
 # Authentication data
 auths/*

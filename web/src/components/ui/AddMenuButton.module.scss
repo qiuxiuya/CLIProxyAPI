@@ -1,0 +1,92 @@
+@use '../../styles/variables' as *;
+
+.addMenu {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.addMenuButton:global(.btn.btn-primary.btn-sm) {
+  gap: 6px;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+
+.addMenuChevron {
+  transition: transform $transition-fast;
+}
+
+.addMenuChevronOpen {
+  transform: rotate(180deg);
+}
+
+.addMenuList {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: $z-dropdown;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 220px;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 6px;
+  border: 1px solid var(--border-primary);
+  border-radius: $radius-md;
+  background: var(--bg-primary);
+  box-shadow: $shadow-lg;
+}
+
+.addMenuItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color $transition-fast,
+    color $transition-fast;
+
+  &:hover:not(:disabled) {
+    background: var(--bg-secondary);
+    color: var(--primary-color);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.addMenuItemIconWrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, var(--border-color) 50%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--bg-tertiary) 60%, transparent);
+}
+
+.addMenuItemIcon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+.addMenuItemLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

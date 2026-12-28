@@ -22,6 +22,7 @@ func (s *Server) registerManagementRoutes() {
 	log.Info("management routes registered after secret key configuration")
 
 	s.registerManagementV8Routes()
+	s.registerUsageServiceRoutes()
 	s.engine.POST("/v0/management/oauth-callback", s.managementAvailabilityMiddleware(), s.mgmt.PostOAuthCallback)
 	s.engine.GET("/v0/management/oauth-callback", s.managementAvailabilityMiddleware(), s.mgmt.GetOAuthCallback)
 
@@ -318,6 +319,21 @@ func (s *Server) serveManagementControlPanel(c *gin.Context) {
 		c.AbortWithStatus(http.StatusNotFound)
 		return
 	}
+
+	// The bundled management panel is served first so the panel works offline and
+	// always matches the running server build. Operators may override it with
+	// MANAGEMENT_STATIC_PATH or with a downloaded asset when auto-updates are used.
+	if overridePath, ok := managementasset.ExternalPanelOverride(s.configFilePath); ok {
+		c.File(overridePath)
+		return
+	}
+	if managementasset.HasEmbeddedPanel() {
+		if managementasset.ServeEmbeddedPanel(c.Writer) {
+			c.Abort()
+			return
+		}
+	}
+
 	filePath := managementasset.FilePath(s.configFilePath)
 	if strings.TrimSpace(filePath) == "" {
 		c.AbortWithStatus(http.StatusNotFound)
