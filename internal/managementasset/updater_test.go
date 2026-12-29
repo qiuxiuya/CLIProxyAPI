@@ -80,6 +80,19 @@ func TestFetchLatestAssetOmitsAuthorizationWithoutToken(t *testing.T) {
 	}
 }
 
+func TestStartAutoUpdaterSkipsEmbeddedPanel(t *testing.T) {
+	if !HasEmbeddedPanel() {
+		t.Skip("no embedded management panel in this build")
+	}
+
+	// Even with an explicit override, a bundled build must not start an updater.
+	t.Setenv("MANAGEMENT_STATIC_PATH", t.TempDir())
+	StartAutoUpdater(t.Context(), t.TempDir())
+	if got := schedulerConfigPath.Load(); got != nil {
+		t.Fatalf("auto-updater initialized with config path %v despite the embedded panel", got)
+	}
+}
+
 func TestAutoUpdateSkipReason(t *testing.T) {
 	tests := []struct {
 		name       string

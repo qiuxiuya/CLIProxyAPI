@@ -320,9 +320,8 @@ func (s *Server) serveManagementControlPanel(c *gin.Context) {
 		return
 	}
 
-	// The bundled management panel is served first so the panel works offline and
-	// always matches the running server build. Operators may override it with
-	// MANAGEMENT_STATIC_PATH or with a downloaded asset when auto-updates are used.
+	// An explicit MANAGEMENT_STATIC_PATH file takes precedence over the bundled panel.
+	// The downloadable fallback is only used when no bundled panel is available.
 	if overridePath, ok := managementasset.ExternalPanelOverride(s.configFilePath); ok {
 		c.File(overridePath)
 		return

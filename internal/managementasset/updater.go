@@ -57,9 +57,13 @@ func SetCurrentConfig(cfg *config.Config) {
 	currentConfigPtr.Store(cfg)
 }
 
-// StartAutoUpdater launches a background goroutine that periodically ensures the management asset is up to date.
-// It respects the disable-control-panel flag on every iteration and supports hot-reloaded configurations.
+// StartAutoUpdater periodically updates the fallback management asset when no panel is bundled.
+// It respects hot-reloaded control panel settings on every iteration.
 func StartAutoUpdater(ctx context.Context, configFilePath string) {
+	if HasEmbeddedPanel() {
+		return
+	}
+
 	configFilePath = strings.TrimSpace(configFilePath)
 	if configFilePath == "" {
 		log.Debug("management asset auto-updater skipped: empty config path")
