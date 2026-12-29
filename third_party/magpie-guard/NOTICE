@@ -1,0 +1,4 @@
+The files under internal/privacy/guard are adapted from Magpie
+(https://github.com/yetone/magpie), Copyright (c) 2026 yetone, MIT License.
+The adapted files are the AstrLink Guard CPU inference path; CoreML, Level Zero,
+desktop caching, and unrelated embedder models were removed.

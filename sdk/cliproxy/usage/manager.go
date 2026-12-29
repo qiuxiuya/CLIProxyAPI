@@ -799,6 +799,10 @@ func (m *Manager) Publish(ctx context.Context, record Record) {
 	if m == nil {
 		return
 	}
+	if internallogging.PrivateRequest(ctx) {
+		record.Fail.Body = ""
+		record.ResponseHeaders = nil
+	}
 	if strings.TrimSpace(record.RequestID) == "" {
 		if reqID := ExecutionRequestIDFromContext(ctx); reqID != "" {
 			record.RequestID = reqID

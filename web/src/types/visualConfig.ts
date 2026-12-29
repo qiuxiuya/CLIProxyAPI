@@ -16,7 +16,10 @@ export type VisualConfigFieldPath =
   | 'authAutoRefreshWorkers'
   | 'streaming.keepaliveSeconds'
   | 'streaming.bootstrapRetries'
-  | 'streaming.nonstreamKeepaliveInterval';
+  | 'streaming.nonstreamKeepaliveInterval'
+  | 'privacy.maxBytes'
+  | 'privacy.concurrency'
+  | 'privacy.timeoutMs';
 
 export type VisualConfigValidationErrorCode =
   | 'port_range'
@@ -68,6 +71,16 @@ export interface StreamingConfig {
   keepaliveSeconds: string;
   bootstrapRetries: string;
   nonstreamKeepaliveInterval: string;
+}
+export interface PrivacyConfig {
+  enabled: boolean;
+  allowDegraded: boolean;
+  restore: boolean;
+  maxBytes: string;
+  concurrency: string;
+  timeoutMs: string;
+  modelDir: string;
+  keywordsText: string;
 }
 
 export type VisualConfigValues = {
@@ -124,6 +137,7 @@ export type VisualConfigValues = {
   payloadOverrideRawRules: PayloadRule[];
   payloadFilterRules: PayloadFilterRule[];
   streaming: StreamingConfig;
+  privacy: PrivacyConfig;
 };
 
 export const makeClientId = () => {
@@ -188,5 +202,15 @@ export const DEFAULT_VISUAL_VALUES: VisualConfigValues = {
     keepaliveSeconds: '',
     bootstrapRetries: '',
     nonstreamKeepaliveInterval: '',
+  },
+  privacy: {
+    enabled: false,
+    allowDegraded: false,
+    restore: false,
+    maxBytes: '',
+    concurrency: '',
+    timeoutMs: '',
+    modelDir: '',
+    keywordsText: '',
   },
 };

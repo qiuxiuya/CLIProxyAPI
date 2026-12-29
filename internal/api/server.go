@@ -208,7 +208,8 @@ func NewServer(cfg *config.Config, authManager *auth.Manager, accessManager *sdk
 	}
 
 	// Add middleware
-	engine.Use(logging.GinLogrusLogger())
+	engine.Use(s.privacyPolicy())
+	engine.Use(skipPrivate(logging.GinLogrusLogger()))
 	engine.Use(logging.CPATraceIDMiddleware())
 	engine.Use(s.maxRequestBodyBytesMiddleware())
 
@@ -222,7 +223,7 @@ func NewServer(cfg *config.Config, authManager *auth.Manager, accessManager *sdk
 			requestLogger = optionState.requestLoggerFactory(cfg, configFilePath)
 		}
 		if requestLogger != nil {
-			engine.Use(middleware.RequestLoggingMiddleware(requestLogger))
+			engine.Use(skipPrivate(middleware.RequestLoggingMiddleware(requestLogger)))
 			if setter, ok := requestLogger.(interface{ SetEnabled(bool) }); ok {
 				toggle = setter.SetEnabled
 			}
@@ -358,6 +359,9 @@ func (s *Server) Start() error {
 	}
 
 	cfg := s.getConfig()
+	if cfg != nil && cfg.Privacy.Enabled {
+		s.preparePrivacyModel(cfg.Privacy)
+	}
 	useTLS := cfg != nil && cfg.TLS.Enable
 	if useTLS {
 		certPath := strings.TrimSpace(cfg.TLS.Cert)

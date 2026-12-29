@@ -20,6 +20,7 @@ import { MonitoringCenterPage } from '@/pages/MonitoringCenterPage';
 import { CodexInspectionPage } from '@/pages/CodexInspectionPage';
 import { ConfigPage } from '@/pages/ConfigPage';
 import { LogsPage } from '@/pages/LogsPage';
+import { PrivacyPage } from '@/pages/PrivacyPage';
 import { SystemPage } from '@/pages/SystemPage';
 
 const mainRoutes = [
@@ -76,6 +77,7 @@ const mainRoutes = [
   { path: '/monitoring', element: <MonitoringCenterPage /> },
   { path: '/monitoring/codex-inspection', element: <CodexInspectionPage /> },
   { path: '/config', element: <ConfigPage /> },
+  { path: '/privacy', element: <PrivacyPage /> },
   { path: '/logs', element: <LogsPage /> },
   { path: '/system', element: <SystemPage /> },
   { path: '*', element: <Navigate to="/" replace /> },

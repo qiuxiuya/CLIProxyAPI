@@ -186,6 +186,9 @@ export function getVisualConfigValidationErrors(
   values: VisualConfigValues
 ): VisualConfigValidationErrors {
   return {
+    'privacy.maxBytes': getNonNegativeIntegerError(values.privacy.maxBytes),
+    'privacy.concurrency': getNonNegativeIntegerError(values.privacy.concurrency),
+    'privacy.timeoutMs': getNonNegativeIntegerError(values.privacy.timeoutMs),
     port: getPortError(values.port),
     errorLogsMaxFiles: getNonNegativeIntegerError(values.errorLogsMaxFiles),
     logsMaxTotalSizeMb: getNonNegativeIntegerError(values.logsMaxTotalSizeMb),
@@ -710,6 +713,9 @@ function mergeVisualConfigValues(
   if (patch.streaming) {
     nextValues.streaming = { ...currentValues.streaming, ...patch.streaming };
   }
+  if (patch.privacy) {
+    nextValues.privacy = { ...currentValues.privacy, ...patch.privacy };
+  }
   return nextValues;
 }
 
@@ -915,6 +921,23 @@ function getNextDirtyFields(
       arePayloadFilterRulesEqual(nextValues.payloadFilterRules, baselineValues.payloadFilterRules)
     );
   }
+  if (patch.privacy) {
+    const privacyPatch = patch.privacy;
+    for (const key of [
+      'enabled',
+      'allowDegraded',
+      'restore',
+      'maxBytes',
+      'concurrency',
+      'timeoutMs',
+      'modelDir',
+      'keywordsText',
+    ] as const) {
+      if (Object.prototype.hasOwnProperty.call(privacyPatch, key)) {
+        updateDirty(`privacy.${key}`, nextValues.privacy[key] === baselineValues.privacy[key]);
+      }
+    }
+  }
   if (patch.streaming) {
     const streamingPatch = patch.streaming;
     if (Object.prototype.hasOwnProperty.call(streamingPatch, 'keepaliveSeconds')) {
@@ -978,6 +1001,48 @@ function visualConfigReducer(
   }
 }
 
+export function parsePrivacyConfig(raw: unknown): VisualConfigValues['privacy'] {
+  const privacy = asRecord(raw);
+  return {
+    enabled: Boolean(privacy?.enabled),
+    allowDegraded: Boolean(privacy?.['allow-degraded']),
+    restore: Boolean(privacy?.restore),
+    maxBytes: String(privacy?.['max-bytes'] ?? ''),
+    concurrency: String(privacy?.concurrency ?? ''),
+    timeoutMs: String(privacy?.['timeout-ms'] ?? ''),
+    modelDir: typeof privacy?.['model-dir'] === 'string' ? privacy['model-dir'] : '',
+    keywordsText: parseStringList(privacy?.keywords).join('\n'),
+  };
+}
+
+export function applyPrivacyConfigToYaml(
+  currentYaml: string,
+  value: VisualConfigValues['privacy']
+): string {
+  const doc = parseDocument(currentYaml);
+  if (doc.errors.length > 0) return currentYaml;
+  if (!isMap(doc.contents)) doc.contents = doc.createNode({}) as unknown as typeof doc.contents;
+  if (
+    docHas(doc, ['privacy']) || value.enabled || value.allowDegraded || value.restore ||
+    value.maxBytes.trim() || value.concurrency.trim() || value.timeoutMs.trim() ||
+    value.modelDir.trim() || value.keywordsText.trim()
+  ) {
+    ensureMapInDoc(doc, ['privacy']);
+    setBooleanInDoc(doc, ['privacy', 'enabled'], value.enabled);
+    setBooleanInDoc(doc, ['privacy', 'allow-degraded'], value.allowDegraded);
+    setBooleanInDoc(doc, ['privacy', 'restore'], value.restore);
+    setIntFromStringInDoc(doc, ['privacy', 'max-bytes'], value.maxBytes);
+    setIntFromStringInDoc(doc, ['privacy', 'concurrency'], value.concurrency);
+    setIntFromStringInDoc(doc, ['privacy', 'timeout-ms'], value.timeoutMs);
+    setStringInDoc(doc, ['privacy', 'model-dir'], value.modelDir);
+    const keywords = value.keywordsText.split(/[\n,]/).map((word) => word.trim()).filter(Boolean);
+    if (keywords.length > 0) doc.setIn(['privacy', 'keywords'], keywords);
+    else if (docHas(doc, ['privacy', 'keywords'])) doc.deleteIn(['privacy', 'keywords']);
+    deleteIfMapEmpty(doc, ['privacy']);
+  }
+  return doc.toString({ indent: 2, lineWidth: 120, minContentWidth: 0 });
+}
+
 export function useVisualConfig() {
   const [state, dispatch] = useReducer(
     visualConfigReducer,
@@ -1019,6 +1084,7 @@ export function useVisualConfig() {
       const routing = asRecord(parsed.routing);
       const payload = asRecord(parsed.payload);
       const streaming = asRecord(parsed.streaming);
+      const privacy = asRecord(parsed.privacy);
       const claudeHeaderDefaults = asRecord(parsed['claude-header-defaults']);
       const codexHeaderDefaults = asRecord(parsed['codex-header-defaults']);
 
@@ -1134,6 +1200,7 @@ export function useVisualConfig() {
           bootstrapRetries: String(streaming?.['bootstrap-retries'] ?? ''),
           nonstreamKeepaliveInterval: String(parsed['nonstream-keepalive-interval'] ?? ''),
         },
+        privacy: parsePrivacyConfig(privacy),
       };
 
       dispatch({ type: 'load_success', values: newValues });

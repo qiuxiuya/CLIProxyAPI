@@ -145,7 +145,8 @@
     "monitoring_center": "請求監控",
     "config_management": "設定面板",
     "logs": "記錄檢視",
-    "system_info": "中心資訊"
+    "system_info": "中心資訊",
+    "privacy": "隱私保護"
   },
   "dashboard": {
     "title": "儀表板",
@@ -1864,6 +1865,26 @@
           "nonstream_keepalive_hint": "非串流回應時每隔 N 秒發送空行以防止閒置逾時，設定為 0 或留空表示停用",
           "disabled": "已停用"
         },
+        "privacy": {
+          "title": "出站脫敏",
+          "description": "在請求傳送給模型供應商前識別並替換敏感資訊",
+          "enabled": "啟用出站脫敏",
+          "enabled_desc": "請求離開服務前執行確定性規則和本地 AstrLink 模型",
+          "allow_degraded": "允許降級為僅規則脫敏",
+          "allow_degraded_desc": "本地模型不可用或逾時時繼續傳送，僅使用規則脫敏並標記掃描不完整；關閉則拒絕請求",
+          "restore": "在回應中還原佔位符",
+          "restore_desc": "僅在可信回應文字中還原請求級佔位符；映射只保存在記憶體並自動過期",
+          "model_dir": "模型目錄",
+          "model_dir_placeholder": "留空自動使用快取目錄",
+          "model_dir_hint": "選填。留空使用 CLIPROXY_HOME/model 或使用者快取目錄；固定版本模型會自動下載並校驗",
+          "max_bytes": "最大請求大小 (位元組)",
+          "max_bytes_hint": "超限請求會被拒絕，不會截斷後傳送",
+          "concurrency": "模型並行數",
+          "timeout_ms": "模型逾時 (毫秒)",
+          "keywords": "自訂關鍵詞",
+          "keywords_placeholder": "內部代號\n另一個敏感詞",
+          "keywords_hint": "每行一個或使用逗號分隔；確定性規則命中不會被模型覆蓋。"
+        },
         "payload": {
           "title": "Payload 設定",
           "description": "預設值、原始 JSON 規則、覆寫規則與篩選規則",
@@ -2149,5 +2170,35 @@
     "build_date": "建置時間",
     "version": "管理中心版本",
     "author": "作者"
+  },
+  "privacy": {
+    "title": "隱私保護",
+    "description": "設定本機脫敏策略並查看最近脫敏記錄",
+    "settings_title": "脫敏設定",
+    "enabled": "啟用出站脫敏",
+    "enabled_desc": "請求傳送給模型供應商前執行規則與本機 AstrLink 模型",
+    "allow_degraded": "允許降級為僅規則脫敏",
+    "allow_degraded_desc": "本機模型不可用或逾時時繼續傳送並標記掃描不完整；關閉則拒絕請求",
+    "restore": "在回應中還原佔位符",
+    "restore_desc": "僅在可信回應中還原請求級佔位符",
+    "model_dir": "模型目錄",
+    "model_dir_placeholder": "留空自動使用快取目錄",
+    "model_dir_hint": "選填；通常留空。預設使用 CLIPROXY_HOME/model 或使用者快取目錄",
+    "max_bytes": "最大請求大小 (位元組)",
+    "concurrency": "模型並行數",
+    "timeout_ms": "模型逾時 (毫秒)",
+    "keywords": "自訂關鍵詞",
+    "keywords_placeholder": "內部代號\n另一個敏感詞",
+    "keywords_hint": "每行一個或使用逗號分隔；規則命中不會被模型覆蓋",
+    "events_title": "最近脫敏記錄",
+    "events_note": "僅記錄時間、協定、掃描狀態、命中類別數量、錯誤碼和請求識別碼，不記錄原文或原值片段。保留最近 200 筆。",
+    "event_time": "時間",
+    "event_protocol": "協定",
+    "event_scan": "掃描狀態",
+    "event_hits": "命中統計",
+    "event_code": "錯誤碼",
+    "event_request_id": "請求 ID",
+    "no_events": "暫無脫敏記錄",
+    "saved": "隱私設定已儲存"
   }
 }

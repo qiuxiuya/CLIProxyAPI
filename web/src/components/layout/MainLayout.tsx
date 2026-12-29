@@ -20,6 +20,7 @@ import {
   IconSidebarMonitor,
   IconSidebarOauth,
   IconSidebarProviders,
+  IconSidebarPrivacy,
   IconSidebarQuota,
   IconSidebarSystem,
 } from '@/components/ui/icons';
@@ -46,6 +47,7 @@ const sidebarIcons: Record<string, ReactNode> = {
   quota: <IconSidebarQuota size={18} />,
   monitoring: <IconSidebarMonitor size={18} />,
   config: <IconSidebarConfig size={18} />,
+  privacy: <IconSidebarPrivacy size={18} />,
   logs: <IconSidebarLogs size={18} />,
   system: <IconSidebarSystem size={18} />,
 };
@@ -395,6 +397,7 @@ export function MainLayout() {
   const navItems = [
     { path: '/', label: t('nav.dashboard'), icon: sidebarIcons.dashboard },
     { path: '/config', label: t('nav.config_management'), icon: sidebarIcons.config },
+    { path: '/privacy', label: t('nav.privacy'), icon: sidebarIcons.privacy },
     { path: '/ai-providers', label: t('nav.ai_providers'), icon: sidebarIcons.aiProviders },
     { path: '/auth-files', label: t('nav.auth_files'), icon: sidebarIcons.authFiles },
     { path: '/oauth', label: t('nav.oauth', { defaultValue: 'OAuth' }), icon: sidebarIcons.oauth },

@@ -147,7 +147,8 @@
     "monitoring_center": "请求监控",
     "config_management": "配置面板",
     "logs": "日志查看",
-    "system_info": "中心信息"
+    "system_info": "中心信息",
+    "privacy": "隐私保护"
   },
   "dashboard": {
     "title": "仪表盘",
@@ -1840,6 +1841,26 @@
           "nonstream_keepalive_hint": "非流式响应时每隔 N 秒发送空行以防止空闲超时，设置为 0 或留空表示禁用",
           "disabled": "已禁用"
         },
+        "privacy": {
+          "title": "出站脱敏",
+          "description": "在请求发送给模型供应商前识别并替换敏感信息",
+          "enabled": "启用出站脱敏",
+          "enabled_desc": "请求离开服务前运行确定性规则和本地 AstrLink 模型",
+          "allow_degraded": "允许降级为仅规则脱敏",
+          "allow_degraded_desc": "本地模型不可用或超时时继续发送，仅使用规则脱敏并标记扫描不完整；关闭则拒绝请求",
+          "restore": "在响应中还原占位符",
+          "restore_desc": "仅在可信响应文本中还原请求级占位符；映射只保存在内存并自动过期",
+          "model_dir": "模型目录",
+          "model_dir_placeholder": "留空自动使用缓存目录",
+          "model_dir_hint": "可选。留空使用 CLIPROXY_HOME/model 或用户缓存目录；固定版本模型会自动下载并校验",
+          "max_bytes": "最大请求大小 (字节)",
+          "max_bytes_hint": "超限请求会被拒绝，不会截断后发送",
+          "concurrency": "模型并发数",
+          "timeout_ms": "模型超时 (毫秒)",
+          "keywords": "自定义关键词",
+          "keywords_placeholder": "内部代号\n另一个敏感词",
+          "keywords_hint": "每行一个或使用逗号分隔；确定性规则命中不会被模型覆盖。"
+        },
         "payload": {
           "title": "Payload 配置",
           "description": "默认值、原始 JSON 规则、覆盖规则与过滤规则",
@@ -2125,5 +2146,35 @@
     "build_date": "构建时间",
     "version": "管理中心版本",
     "author": "作者"
+  },
+  "privacy": {
+    "title": "隐私保护",
+    "description": "配置本地脱敏策略并查看最近脱敏记录",
+    "settings_title": "脱敏设置",
+    "enabled": "启用出站脱敏",
+    "enabled_desc": "请求发送给模型供应商前运行规则与本地 AstrLink 模型识别敏感内容",
+    "allow_degraded": "允许降级为仅规则脱敏",
+    "allow_degraded_desc": "本地模型不可用或超时时继续发送并标记扫描不完整；关闭则拒绝请求",
+    "restore": "在响应中还原占位符",
+    "restore_desc": "仅在可信响应中还原请求级占位符",
+    "model_dir": "模型目录",
+    "model_dir_placeholder": "留空自动使用缓存目录",
+    "model_dir_hint": "可选；通常留空。默认使用 CLIPROXY_HOME/model 或用户缓存目录",
+    "max_bytes": "最大请求大小 (字节)",
+    "concurrency": "模型并发数",
+    "timeout_ms": "模型超时 (毫秒)",
+    "keywords": "自定义关键词",
+    "keywords_placeholder": "内部代号\n另一个敏感词",
+    "keywords_hint": "每行一个或使用逗号分隔；规则命中不会被模型覆盖",
+    "events_title": "最近脱敏记录",
+    "events_note": "仅记录时间、协议、扫描状态、命中类别数量、错误码和请求标识，不记录原文或原值片段。保留最近 200 条。",
+    "event_time": "时间",
+    "event_protocol": "协议",
+    "event_scan": "扫描状态",
+    "event_hits": "命中统计",
+    "event_code": "错误码",
+    "event_request_id": "请求 ID",
+    "no_events": "暂无脱敏记录",
+    "saved": "隐私设置已保存"
   }
 }

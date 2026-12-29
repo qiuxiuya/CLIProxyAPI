@@ -147,7 +147,8 @@
     "monitoring_center": "Request Monitoring",
     "config_management": "Config Panel",
     "logs": "Logs Viewer",
-    "system_info": "Management Center Info"
+    "system_info": "Management Center Info",
+    "privacy": "Privacy"
   },
   "dashboard": {
     "title": "Dashboard",
@@ -1840,6 +1841,26 @@
           "nonstream_keepalive_hint": "Send blank lines every N seconds for non-streaming responses to prevent idle timeout, set to 0 or leave empty to disable",
           "disabled": "Disabled"
         },
+        "privacy": {
+          "title": "Outbound Privacy",
+          "description": "Redact secrets and personal data before sending requests to model providers",
+          "enabled": "Enable Outbound Privacy",
+          "enabled_desc": "Run deterministic rules and the local AstrLink model before requests leave this server",
+          "allow_degraded": "Allow Rule-Only Degradation",
+          "allow_degraded_desc": "If the local model is unavailable or times out, send with rule-only masking and mark the scan incomplete. Disable to reject requests",
+          "restore": "Restore Placeholders in Responses",
+          "restore_desc": "Replace request-scoped placeholders only in trusted response text. Mapping is kept in memory and expires automatically",
+          "model_dir": "Model Directory",
+          "model_dir_placeholder": "Leave empty for automatic cache",
+          "model_dir_hint": "Optional. Leave empty to use CLIPROXY_HOME/model or the user cache; the fixed model is downloaded and verified automatically",
+          "max_bytes": "Maximum Request Size (bytes)",
+          "max_bytes_hint": "Oversized requests are rejected rather than truncated",
+          "concurrency": "Model Concurrency",
+          "timeout_ms": "Model Timeout (ms)",
+          "keywords": "Custom Keywords",
+          "keywords_placeholder": "Internal codename\nAnother sensitive term",
+          "keywords_hint": "One term per line or comma-separated. Deterministic rule hits cannot be overridden by the model."
+        },
         "payload": {
           "title": "Payload Configuration",
           "description": "Default values, raw JSON rules, override rules, and filter rules",
@@ -2125,5 +2146,35 @@
     "build_date": "Build Time",
     "version": "Management UI Version",
     "author": "Author"
+  },
+  "privacy": {
+    "title": "Privacy",
+    "description": "Configure local redaction and review recent masking events",
+    "settings_title": "Redaction Settings",
+    "enabled": "Enable Outbound Privacy",
+    "enabled_desc": "Run deterministic rules and the local AstrLink model before requests leave this server",
+    "allow_degraded": "Allow Rule-Only Degradation",
+    "allow_degraded_desc": "Continue with rules and mark the scan incomplete when the model is unavailable or times out; disable to reject requests",
+    "restore": "Restore Placeholders in Responses",
+    "restore_desc": "Restore request-scoped placeholders only in trusted responses",
+    "model_dir": "Model Directory",
+    "model_dir_placeholder": "Leave empty for automatic cache",
+    "model_dir_hint": "Optional; normally leave empty. Defaults to CLIPROXY_HOME/model or the user cache",
+    "max_bytes": "Maximum Request Size (bytes)",
+    "concurrency": "Model Concurrency",
+    "timeout_ms": "Model Timeout (ms)",
+    "keywords": "Custom Keywords",
+    "keywords_placeholder": "Internal codename\nAnother sensitive term",
+    "keywords_hint": "One per line or comma-separated; rule hits cannot be overridden by the model",
+    "events_title": "Recent Redaction Events",
+    "events_note": "Only time, protocol, scan status, category counts, error code and request ID are stored. No original text or value fragments. Last 200 events are kept.",
+    "event_time": "Time",
+    "event_protocol": "Protocol",
+    "event_scan": "Scan",
+    "event_hits": "Hits",
+    "event_code": "Error Code",
+    "event_request_id": "Request ID",
+    "no_events": "No redaction events yet",
+    "saved": "Privacy settings saved"
   }
 }
