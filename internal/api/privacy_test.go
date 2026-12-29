@@ -17,7 +17,7 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/privacy"
 )
 
-func TestPrivacyStrict(t *testing.T) {
+func TestPrivacyDegradesByDefault(t *testing.T) {
 	for name, detect := range map[string]privacy.Detector{
 		"missing": nil,
 		"partial": func(context.Context, []string) ([][]privacy.Span, error) { return [][]privacy.Span{{}}, nil },
@@ -30,10 +30,22 @@ func TestPrivacyStrict(t *testing.T) {
 			router.POST("/", func(c *gin.Context) { c.Set(privacyKey, policy{g, "chat"}) }, protectModelRequest, func(c *gin.Context) { calls++ })
 			w := httptest.NewRecorder()
 			router.ServeHTTP(w, httptest.NewRequest("POST", "/", strings.NewReader(`{"messages":[{"content":"a"},{"content":"b"}]}`)))
-			if calls != 0 || w.Code != 503 || w.Header().Get("X-Privacy-Scan") != "incomplete" {
+			if calls != 1 || w.Code != 200 || w.Header().Get("X-Privacy-Scan") != "incomplete" {
 				t.Fatal(w.Code, calls)
 			}
 		})
+	}
+}
+
+func TestPrivacyStrictModeFailsClosed(t *testing.T) {
+	calls := 0
+	g := privacy.New(privacy.Config{Strict: true, TimeoutMS: 10}, nil)
+	router := gin.New()
+	router.POST("/", func(c *gin.Context) { c.Set(privacyKey, policy{g, "chat"}) }, protectModelRequest, func(c *gin.Context) { calls++ })
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest("POST", "/", strings.NewReader(`{"messages":[{"content":"a"}]}`)))
+	if calls != 0 || w.Code != 503 || w.Header().Get("X-Privacy-Scan") != "rejected" {
+		t.Fatal(w.Code, calls, w.Header().Get("X-Privacy-Scan"))
 	}
 }
 
@@ -98,11 +110,39 @@ func TestPrivacyRetry(t *testing.T) {
 		server.engine.ServeHTTP(w, req)
 		return w
 	}
-	if send("/v1/audio/speech", `{}`).Code != 415 || send("/v1/chat/completions", `{}`).Code != 400 || len(e.attempts) != 0 {
-		t.Fatal("unsupported request escaped")
-	}
+	// Unsupported endpoints and invalid payloads pass through (to the handler /
+	// upstream) instead of being rejected by the privacy layer.
+	_ = send("/v1/audio/speech", `{}`)
 	w := send("/v1/chat/completions", `{"model":"gpt-5.6-luna","messages":[{"role":"user","content":"canary"}]}`)
 	if w.Code != 200 || len(e.attempts) != 2 || e.attempts[0] == e.attempts[1] || e.unsafe || !strings.Contains(w.Body.String(), "canary") || w.Header().Get("X-Privacy-Scan") != "incomplete" {
 		t.Fatalf("status=%d attempts=%v unsafe=%t body=%s", w.Code, e.attempts, e.unsafe, w.Body.String())
+	}
+}
+
+func TestPrivacyNonJSONPassesThroughByDefault(t *testing.T) {
+	g := privacy.New(privacy.Config{Keywords: []string{"secret"}}, func(context.Context, []string) ([][]privacy.Span, error) {
+		return [][]privacy.Span{{}}, nil
+	})
+	calls := 0
+	router := gin.New()
+	router.POST("/upload", func(c *gin.Context) { c.Set(privacyKey, policy{g, "chat"}) }, protectModelRequest, func(c *gin.Context) { calls++ })
+	req := httptest.NewRequest("POST", "/upload", strings.NewReader("secret"))
+	req.Header.Set("Content-Type", "multipart/form-data; boundary=x")
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	if calls != 1 || w.Code != 200 {
+		t.Fatal(calls, w.Code)
+	}
+
+	strict := privacy.New(privacy.Config{Strict: true}, func(context.Context, []string) ([][]privacy.Span, error) {
+		return [][]privacy.Span{{}}, nil
+	})
+	calls = 0
+	router = gin.New()
+	router.POST("/upload", func(c *gin.Context) { c.Set(privacyKey, policy{strict, "chat"}) }, protectModelRequest, func(c *gin.Context) { calls++ })
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	if calls != 0 || w.Code != 415 {
+		t.Fatal(calls, w.Code)
 	}
 }

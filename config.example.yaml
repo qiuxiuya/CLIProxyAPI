@@ -9,11 +9,13 @@
 # The compatibility notes at the end show old spellings for existing deployments.
 config-version: 8
 
-# Optional privacy barrier for supported model routes; see docs/privacy.md.
+# Optional outbound redaction for model routes; see docs/privacy.md.
 # privacy:
 #   enabled: true
 #   # Optional; normally leave unset. Defaults to CLIPROXY_HOME/model or the user cache.
-#   allow-degraded: false
+#   allow-degraded: true
+#   # Fail closed on scan/format errors. Default false masks/degrades instead.
+#   strict: false
 #   restore: false
 #   max-bytes: 1048576
 #   concurrency: 2

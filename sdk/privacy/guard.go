@@ -26,10 +26,13 @@ type Config struct {
 	Keywords      []string           `yaml:"keywords" json:"keywords"`
 	Thresholds    map[string]float64 `yaml:"thresholds" json:"thresholds"`
 	AllowDegraded bool               `yaml:"allow-degraded" json:"allowDegraded"`
-	MaxBytes      int                `yaml:"max-bytes" json:"maxBytes"`
-	Concurrency   int                `yaml:"concurrency" json:"concurrency"`
-	TimeoutMS     int                `yaml:"timeout-ms" json:"timeoutMs"`
-	Restore       bool               `yaml:"restore" json:"restore"`
+	// Strict opts into fail-closed behavior: scan failures and unparseable
+	// payloads are rejected instead of degrading to rule-only masking.
+	Strict      bool `yaml:"strict" json:"strict"`
+	MaxBytes    int  `yaml:"max-bytes" json:"maxBytes"`
+	Concurrency int  `yaml:"concurrency" json:"concurrency"`
+	TimeoutMS   int  `yaml:"timeout-ms" json:"timeoutMs"`
+	Restore     bool `yaml:"restore" json:"restore"`
 }
 
 // Span uses half-open UTF-8 byte offsets. Detector must return one non-nil slice per input.
@@ -66,6 +69,7 @@ func New(cfg Config, detect Detector) *Guard {
 	return g
 }
 func (g *Guard) MaxBytes() int { return g.cfg.MaxBytes }
+func (g *Guard) Strict() bool  { return g.cfg.Strict }
 func (g *Guard) local(ctx context.Context, texts []string) ([][]Span, error) {
 	dir := ResolveModelDir(g.cfg.ModelDir)
 	m, err := loadGuard(dir)
@@ -242,14 +246,40 @@ func (m *Mapping) Close() {
 	}
 }
 
-func (g *Guard) Protect(ctx context.Context, protocol string, body []byte, authenticated bool) ([]byte, *Mapping, Report, error) {
-	report := Report{"rejected", map[string]int{}}
-	if len(body) > g.cfg.MaxBytes {
-		return nil, nil, report, ErrFormat
+func (g *Guard) maskOne(t string, model []Span, secret bool, m *Mapping, reuse map[string]string, counts map[string]int) string {
+	var out strings.Builder
+	start := 0
+	for _, h := range g.matches(t, model, secret) {
+		counts[h.Category]++
+		out.WriteString(t[start:h.Start])
+		replacement := "[REDACTED]"
+		if m != nil {
+			v := t[h.Start:h.End]
+			if prev := reuse[v]; prev != "" {
+				replacement = prev
+			} else if len(reuse) < 1024 {
+				replacement = "[P_" + rand.Text() + "]"
+				reuse[v] = replacement
+				m.values[replacement] = strings.Clone(v)
+			}
+		}
+		out.WriteString(replacement)
+		start = h.End
 	}
-	p, err := parse(protocol, body)
-	if err != nil {
-		return nil, nil, report, ErrFormat
+	if start == 0 {
+		return t
+	}
+	out.WriteString(t[start:])
+	return out.String()
+}
+
+// Protect masks protocol text. By default it degrades to rule-only masking
+// when the detector is unavailable and masks unparseable or oversized bodies
+// as plain text; only Config.Strict fails closed.
+func (g *Guard) Protect(ctx context.Context, protocol string, body []byte, authenticated bool) ([]byte, *Mapping, Report, error) {
+	report := Report{"complete", map[string]int{}}
+	if len(body) == 0 {
+		return body, nil, report, nil
 	}
 	var m *Mapping
 	var reuse map[string]string
@@ -257,49 +287,69 @@ func (g *Guard) Protect(ctx context.Context, protocol string, body []byte, authe
 		m = &Mapping{map[string]string{}, time.Now().Add(5 * time.Minute)}
 		reuse = map[string]string{}
 	}
+	p := parse(protocol, body)
+	if len(body) > g.cfg.MaxBytes {
+		report.Status = "incomplete"
+		if g.cfg.Strict {
+			report.Status = "rejected"
+			return nil, nil, report, ErrFormat
+		}
+		return []byte(g.maskOne(string(body), nil, false, m, reuse, report.Counts)), m, report, nil
+	}
+	if p.raw {
+		if g.cfg.Strict {
+			report.Status = "rejected"
+			return nil, nil, report, ErrFormat
+		}
+		var batch [][]Span
+		ok := true
+		if len(body) <= g.cfg.MaxBytes {
+			batch, ok = g.scan(ctx, []string{string(body)})
+		}
+		if !ok {
+			report.Status = "incomplete"
+			if g.cfg.Strict && (!g.cfg.AllowDegraded || ctx.Err() != nil) {
+				report.Status = "rejected"
+				return nil, nil, report, ErrScan
+			}
+		}
+		var model []Span
+		if ok && len(batch) == 1 {
+			model = batch[0]
+		}
+		return []byte(g.maskOne(string(body), model, false, m, reuse, report.Counts)), m, report, nil
+	}
 	batch, ok := g.scan(ctx, p.texts)
 	if !ok {
 		report.Status = "incomplete"
-		if !g.cfg.AllowDegraded || ctx.Err() != nil {
+		if g.cfg.Strict && (!g.cfg.AllowDegraded || ctx.Err() != nil) {
+			report.Status = "rejected"
 			return nil, nil, report, ErrScan
 		}
-	} else {
-		report.Status = "complete"
 	}
 	for i, t := range p.texts {
 		var model []Span
-		if ok {
+		if ok && i < len(batch) {
 			model = batch[i]
 		}
-		var out strings.Builder
-		start := 0
-		for _, h := range g.matches(t, model, p.fields[i].secret) {
-			report.Counts[h.Category]++
-			out.WriteString(t[start:h.Start])
-			replacement := "[REDACTED]"
-			if m != nil {
-				v := t[h.Start:h.End]
-				if prev := reuse[v]; prev != "" {
-					replacement = prev
-				} else if len(reuse) < 1024 {
-					replacement = "[P_" + rand.Text() + "]"
-					reuse[v] = replacement
-					m.values[replacement] = strings.Clone(v)
+		masked := g.maskOne(t, model, p.fields[i].secret, m, reuse, report.Counts)
+		if masked != t {
+			if errSet := p.fields[i].set(masked); errSet != nil {
+				if g.cfg.Strict {
+					report.Status = "rejected"
+					return nil, nil, report, ErrFormat
 				}
-			}
-			out.WriteString(replacement)
-			start = h.End
-		}
-		if start > 0 {
-			out.WriteString(t[start:])
-			if p.fields[i].set(out.String()) != nil {
-				return nil, nil, report, ErrFormat
+				return []byte(g.maskOne(string(body), nil, false, m, reuse, report.Counts)), m, report, nil
 			}
 		}
 	}
-	result, err := p.finish()
-	if err != nil {
-		return nil, nil, report, ErrFormat
+	result, errFinish := p.finish()
+	if errFinish != nil {
+		if g.cfg.Strict {
+			report.Status = "rejected"
+			return nil, nil, report, ErrFormat
+		}
+		return []byte(g.maskOne(string(body), nil, false, m, reuse, report.Counts)), m, report, nil
 	}
 	return result, m, report, nil
 }

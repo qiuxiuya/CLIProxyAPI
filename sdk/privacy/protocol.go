@@ -3,7 +3,6 @@ package privacy
 import (
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/MoeForge/moego/ojson"
 )
@@ -21,6 +20,9 @@ type plan struct {
 	texts  []string
 	fields []field
 	nested []func() error
+	// raw means the body cannot be walked as a structured payload. The guard
+	// falls back to masking the request as plain text instead of rejecting it.
+	raw bool
 }
 
 func (p *plan) finish() ([]byte, error) {
@@ -31,65 +33,29 @@ func (p *plan) finish() ([]byte, error) {
 	}
 	return p.root.Bytes(), nil
 }
-func valid(v ojson.Result, depth int) bool {
-	if depth > 64 {
-		return false
-	}
-	if !v.IsObject() && !v.IsArray() {
-		return true
-	}
-	seen := map[string]bool{}
-	for k, child := range v.All() {
-		if v.IsObject() {
-			if seen[k.Str] {
-				return false
-			}
-			seen[k.Str] = true
-		}
-		if !valid(child, depth+1) {
-			return false
-		}
-	}
-	return true
-}
-func parse(protocol string, body []byte) (*plan, error) {
-	if !utf8.Valid(body) || !ojson.ValidBytes(body) {
-		return nil, ErrFormat
+
+// parse builds a masking plan for any JSON request. Unlike a schema validator
+// it never rejects a request: unknown fields are scanned as text, invalid
+// nested JSON or non-JSON bodies fall back to plain-text masking.
+func parse(protocol string, body []byte) *plan {
+	_ = protocol
+	if len(body) == 0 || !ojson.ValidBytes(body) {
+		return &plan{raw: true}
 	}
 	v := ojson.ParseBytes(body)
-	if !v.IsObject() || !valid(v, 0) {
-		return nil, ErrFormat
-	}
-	switch protocol {
-	case "chat":
-		if !v.Get("messages").IsArray() {
-			return nil, ErrFormat
-		}
-	case "completion":
-		if !v.Get("prompt").Exists() {
-			return nil, ErrFormat
-		}
-	case "responses":
-		if !v.Get("input").Exists() {
-			return nil, ErrFormat
-		}
-	case "gemini":
-		if !v.Get("contents").IsArray() {
-			return nil, ErrFormat
-		}
-	default:
-		return nil, ErrFormat
+	if !v.IsObject() && !v.IsArray() {
+		return &plan{raw: true}
 	}
 	p := &plan{root: ojson.NewDoc(body)}
-	if !p.walk(p.root, v, "", "root", false) || len(p.texts) == 0 {
-		return nil, ErrFormat
+	if !p.walk(p.root, v, "", "root", false) {
+		return &plan{raw: true}
 	}
-	return p, nil
+	return p
 }
 
 // Context determines which strings are text, which fields are structural,
-// and which are opaque transport or model metadata. Object arguments are
-// deliberately open: arbitrary tool arguments are untrusted text.
+// and which are opaque transport or model metadata. Unknown keys default to
+// text so newly introduced protocol fields are still masked.
 var schema = map[string]map[string]string{
 	"root": {
 		"messages": "message", "contents": "message", "input": "content", "prompt": "text", "suffix": "text",
@@ -119,6 +85,20 @@ var schema = map[string]map[string]string{
 		"call_id": "opaque", "tool_call_id": "opaque", "tool_use_id": "opaque", "id_field": "opaque", "strict": "opaque",
 	},
 }
+
+// keptKeys are structural or opaque fields left as written wherever they
+// appear, matching Magpie's JSON masking behavior.
+var keptKeys = map[string]bool{
+	"signature": true, "thoughtSignature": true, "thought_signature": true, "encrypted_content": true,
+	"reasoning_opaque": true, "model": true, "id": true, "tool_use_id": true, "call_id": true, "item_id": true,
+	"type": true, "role": true, "name": true, "namespace": true, "server_label": true, "server_name": true,
+	"previous_response_id": true, "prompt_cache_key": true, "media_type": true, "mime_type": true, "mimeType": true,
+	"url": true, "image_url": true, "file_id": true, "reasoning_effort": true, "effort": true,
+	"stop_reason": true, "finish_reason": true, "status": true, "object": true, "event": true,
+	"data": true, "source": true, "inlineData": true, "inline_data": true, "fileData": true,
+	"cache_control": true, "index": true, "is_error": true, "strict": true,
+}
+
 var secretKey = map[string]bool{"password": true, "passwd": true, "pwd": true, "token": true, "api_key": true, "apikey": true, "secret": true, "access_token": true, "refresh_token": true}
 
 func (p *plan) walk(doc *ojson.Doc, v ojson.Result, path, mode string, secret bool) bool {
@@ -126,7 +106,9 @@ func (p *plan) walk(doc *ojson.Doc, v ojson.Result, path, mode string, secret bo
 		i := 0
 		for child := range v.Values() {
 			childPath := path
-			if mode != "root" && mode != "args" {
+			if childPath == "" {
+				childPath = strconv.Itoa(i)
+			} else {
 				childPath += "." + strconv.Itoa(i)
 			}
 			i++
@@ -140,45 +122,54 @@ func (p *plan) walk(doc *ojson.Doc, v ojson.Result, path, mode string, secret bo
 		return true
 	}
 	if mode == "encoded" && v.Type == ojson.String {
-		if !ojson.Valid(v.Str) {
-			return false
+		if v.Str != "" && ojson.Valid(v.Str) {
+			obj := ojson.Parse(v.Str)
+			if obj.IsObject() || obj.IsArray() {
+				inner := ojson.NewDocString(v.Str)
+				if p.walk(inner, obj, "", "args", false) {
+					p.nested = append(p.nested, func() error { return doc.Set(path, inner.String()) })
+					return true
+				}
+			}
 		}
-		obj := ojson.Parse(v.Str)
-		if !obj.IsObject() || !valid(obj, 0) {
-			return false
-		}
-		inner := ojson.NewDocString(v.Str)
-		if !p.walk(inner, obj, "", "args", false) {
-			return false
-		}
-		p.nested = append(p.nested, func() error { return doc.Set(path, inner.String()) })
-		return true
-	}
-	if mode == "encoded" {
+		// Invalid encoded JSON is masked as text instead of rejecting the request.
+		mode = "text"
+	} else if mode == "encoded" {
 		mode = "args"
 	}
 	if v.IsObject() {
 		open := mode == "args"
 		for key, child := range v.All() {
 			k := key.Str
-			next, known := schema[mode][k]
-			if open {
-				next, known = "args", true
-				if strings.Contains(strings.ToLower(k), "signature") {
-					next = "opaque"
-				}
-			}
-			if !known {
-				return false
-			}
 			if k == "" || strings.ContainsAny(k, "\x00\n\r") {
-				return false
+				continue
+			}
+			var next string
+			var known bool
+			opaque := false
+			if open {
+				next = "args"
+				if strings.Contains(strings.ToLower(k), "signature") {
+					next, opaque = "opaque", true
+				}
+			} else if next, known = schema[mode][k]; known {
+				opaque = next == "opaque"
+			} else if keptKeys[k] {
+				next, opaque = "opaque", true
+			} else if child.Type == ojson.String {
+				next = "text"
+			} else {
+				next = mode
 			}
 			target := ojson.Escape(k)
 			if path != "" {
 				target = path + "." + target
 			}
-			if !p.walk(doc, child, target, next, secret || (open && secretKey[strings.ToLower(k)])) {
+			childSecret := secret
+			if !opaque && secretKey[strings.ToLower(k)] {
+				childSecret = true
+			}
+			if !p.walk(doc, child, target, next, childSecret) {
 				return false
 			}
 		}
@@ -188,13 +179,13 @@ func (p *plan) walk(doc *ojson.Doc, v ojson.Result, path, mode string, secret bo
 		return true
 	}
 	if v.Type != ojson.String {
-		return mode == "args" || mode == "opaque" || v.Type == ojson.True || v.Type == ojson.False || v.Type == ojson.Number
+		return true
 	}
 	if mode != "content" && mode != "text" && mode != "args" && mode != "tool" {
-		return false
+		mode = "text"
 	}
 	if v.Str != "" {
-		if len(p.fields) >= 2048 || doc.Get(path).Raw != v.Raw {
+		if doc.Get(path).Raw != v.Raw {
 			return false
 		}
 		p.fields = append(p.fields, field{doc, path, secret})

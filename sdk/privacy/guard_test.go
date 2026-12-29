@@ -36,10 +36,26 @@ func TestRules(t *testing.T) {
 	if v.Get("messages.0.content").Str != "😀[REDACTED] [REDACTED] password=[REDACTED] Bearer [REDACTED]" || v.Get("messages.1.tool_calls.0.function.arguments").Str != `{"foo":"[REDACTED]","password":"[REDACTED]"}` {
 		t.Fatal(string(b))
 	}
-	for _, bad := range []string{`{}`, `{"messages":[],"messages":[{"content":"x"}]}`, `{"messages":[{"content":"a","tool_calls":[{"function":{"arguments":"{"}}]}]}`, `{"messages":[{"content":[{"type":"bogus","value":"foo"}]}]}`} {
-		if b, _, _, err := g.Protect(t.Context(), "chat", []byte(bad), true); err == nil || b != nil {
-			t.Fatal(bad)
+	// Unknown fields, duplicate keys, invalid nested JSON and empty payloads are
+	// masked or passed through instead of being rejected (Magpie-style).
+	for _, tc := range []struct {
+		body string
+		want string
+	}{
+		{`{}`, `{}`},
+		{`{"messages":[{"content":"bogus"}],"messages":[{"content":"secretword"}]}`, `[REDACTED]`},
+		{`{"messages":[{"content":"a","tool_calls":[{"function":{"arguments":"{ secretword"}}]}]}`, `[REDACTED]`},
+		{`{"messages":[{"content":[{"type":"bogus","value":"secretword"}]}]}`, `[REDACTED]`},
+	} {
+		got, _, _, err := g.Protect(t.Context(), "chat", []byte(tc.body), true)
+		if err != nil || !strings.Contains(string(got), tc.want) {
+			t.Fatalf("body=%s got=%s err=%v", tc.body, got, err)
 		}
+	}
+	// Non-JSON bodies are masked as plain text.
+	plain, _, report, err := g.Protect(t.Context(), "chat", []byte("token secretword"), true)
+	if err != nil || report.Status != "complete" || string(plain) != "token [REDACTED]" {
+		t.Fatalf("plain=%s report=%+v err=%v", plain, report, err)
 	}
 }
 func TestMerge(t *testing.T) {
@@ -90,12 +106,49 @@ func TestIsolation(t *testing.T) {
 	}
 }
 func TestInvalidOffsets(t *testing.T) {
-	for _, allow := range []bool{true, false} {
-		g := New(Config{AllowDegraded: allow, Keywords: []string{"a"}}, func(context.Context, []string) ([][]Span, error) { return [][]Span{{{1, 4, "private_person", 1}}}, nil })
-		b, _, report, err := g.Protect(t.Context(), "completion", []byte(`{"prompt":"😀a"}`), false)
-		if (err == nil) != allow || report.Status != "incomplete" || allow && !strings.Contains(string(b), "[REDACTED]") {
-			t.Fatal(report, err)
-		}
+	detect := func(context.Context, []string) ([][]Span, error) { return [][]Span{{{1, 4, "private_person", 1}}}, nil }
+	// Default mode degrades to rule-only masking and never rejects.
+	g := New(Config{Keywords: []string{"a"}}, detect)
+	b, _, report, err := g.Protect(t.Context(), "completion", []byte(`{"prompt":"😀a"}`), false)
+	if err != nil || report.Status != "incomplete" || !strings.Contains(string(b), "[REDACTED]") {
+		t.Fatal(string(b), report, err)
+	}
+	// Strict mode fails closed unless degradation is explicitly allowed.
+	strict := New(Config{Strict: true, Keywords: []string{"a"}}, detect)
+	if b, _, report, err := strict.Protect(t.Context(), "completion", []byte(`{"prompt":"😀a"}`), false); err != ErrScan || b != nil || report.Status != "rejected" {
+		t.Fatal(string(b), report, err)
+	}
+	degraded := New(Config{Strict: true, AllowDegraded: true, Keywords: []string{"a"}}, detect)
+	b, _, report, err = degraded.Protect(t.Context(), "completion", []byte(`{"prompt":"😀a"}`), false)
+	if err != nil || report.Status != "incomplete" || !strings.Contains(string(b), "[REDACTED]") {
+		t.Fatal(string(b), report, err)
+	}
+}
+
+func TestScanFailureDegradesByDefault(t *testing.T) {
+	detect := func(context.Context, []string) ([][]Span, error) { return nil, ErrScan }
+	g := New(Config{Keywords: []string{"secretword"}}, detect)
+	b, _, report, err := g.Protect(t.Context(), "chat", []byte(`{"messages":[{"content":"secretword"}]}`), false)
+	if err != nil || report.Status != "incomplete" || !strings.Contains(string(b), "[REDACTED]") {
+		t.Fatal(string(b), report, err)
+	}
+	strict := New(Config{Strict: true, Keywords: []string{"secretword"}}, detect)
+	if b, _, report, err := strict.Protect(t.Context(), "chat", []byte(`{"messages":[{"content":"secretword"}]}`), false); err != ErrScan || b != nil || report.Status != "rejected" {
+		t.Fatal(string(b), report, err)
+	}
+}
+
+func TestUnknownFieldsAndStrictFormat(t *testing.T) {
+	g := New(Config{Keywords: []string{"secretword"}}, empty)
+	body := []byte(`{"messages":[{"content":"secretword","new_field":{"deep":"secretword"}}],"custom":"secretword"}`)
+	b, _, _, err := g.Protect(t.Context(), "chat", body, false)
+	if err != nil || strings.Count(string(b), "[REDACTED]") != 3 {
+		t.Fatal(string(b), err)
+	}
+	// Strict mode still rejects structurally invalid payloads.
+	strict := New(Config{Strict: true, Keywords: []string{"secretword"}}, empty)
+	if _, _, _, err := strict.Protect(t.Context(), "chat", []byte(`{not json`), false); err != ErrFormat {
+		t.Fatal(err)
 	}
 }
 

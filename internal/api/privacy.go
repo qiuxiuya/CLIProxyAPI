@@ -114,7 +114,11 @@ func (s *Server) privacyPolicy() gin.HandlerFunc {
 		}
 		proto := protocol(c)
 		if proto == "" {
-			c.AbortWithStatusJSON(415, gin.H{"error": "privacy_unsupported"})
+			// Unsupported endpoints are passed through untouched instead of
+			// being rejected while privacy filtering is enabled.
+			if cfg.Privacy.Strict {
+				c.AbortWithStatusJSON(415, gin.H{"error": "privacy_unsupported"})
+			}
 			return
 		}
 		mu.Lock()
@@ -150,21 +154,33 @@ func protectModelRequest(c *gin.Context) {
 	req := c.Request
 	media, _, _ := mime.ParseMediaType(req.Header.Get("Content-Type"))
 	if (req.Header.Get("Content-Type") != "" && media != "application/json") || req.Header.Get("Content-Encoding") != "" || req.Body == nil {
-		c.AbortWithStatusJSON(415, gin.H{"error": "privacy_unsupported"})
+		// Non-JSON requests (multipart uploads, compressed bodies) are not
+		// rejected by default; they continue without payload masking.
+		if p.guard.Strict() {
+			c.AbortWithStatusJSON(415, gin.H{"error": "privacy_unsupported"})
+		}
 		return
 	}
 	body, err := io.ReadAll(io.LimitReader(req.Body, int64(p.guard.MaxBytes())+1))
 	closeErr := req.Body.Close()
-	if err != nil || closeErr != nil || len(body) > p.guard.MaxBytes() {
-		c.AbortWithStatusJSON(413, gin.H{"error": "privacy_body"})
+	if err != nil || closeErr != nil {
+		c.Header("X-Privacy-Scan", "incomplete")
+		audit(c, p.protocol, privacy.Report{Status: "incomplete", Counts: map[string]int{}}, "privacy_body")
+		return
+	}
+	if len(body) > p.guard.MaxBytes() && !p.guard.Strict() {
+		// Oversized payloads are passed through untouched instead of rejected.
+		c.Header("X-Privacy-Scan", "skipped")
+		audit(c, p.protocol, privacy.Report{Status: "skipped", Counts: map[string]int{}}, "")
 		return
 	}
 	clean, mapping, report, err := p.guard.Protect(req.Context(), p.protocol, body, c.GetString("userApiKey") != "")
 	c.Header("X-Privacy-Scan", report.Status)
 	if err != nil {
-		code, status := "privacy_format", 400
+		// Strict mode only: fail closed as configured.
+		code, status := "privacy_format", http.StatusBadRequest
 		if err == privacy.ErrScan {
-			code, status = "privacy_scan", 503
+			code, status = "privacy_scan", http.StatusServiceUnavailable
 		}
 		audit(c, p.protocol, report, code)
 		c.AbortWithStatusJSON(status, gin.H{"error": code})
