@@ -54,6 +54,11 @@ func (s *Server) registerManagementV8Routes() {
 	v8.GET("/observability/usage/api-keys", s.mgmt.GetAPIKeyUsage)
 	v8.GET("/observability/usage/queue", s.mgmt.GetUsageQueue)
 	v8.GET("/observability/requests/in-flight", s.mgmt.GetInFlightRequests)
+	v8.GET("/sanitize", s.mgmt.GetSanitize)
+	v8.PUT("/sanitize", s.mgmt.PutSanitize)
+	v8.PATCH("/sanitize", s.mgmt.PutSanitize)
+	v8.GET("/sanitize/model", s.mgmt.GetSanitizeModel)
+	v8.POST("/sanitize/model/fetch", s.mgmt.PostSanitizeModelFetch)
 
 	v8.GET("/credentials", s.mgmt.ListAuthFiles)
 	v8.POST("/credentials", s.mgmt.UploadAuthFileV8)

@@ -44,6 +44,12 @@ func RequestLoggingMiddleware(logger logging.RequestLogger) gin.HandlerFunc {
 			c.Next()
 			return
 		}
+		if logging.PrivateRequest(c.Request.Context()) {
+			// Payload-bearing logging is suppressed for masked requests so raw
+			// prompt text is never spooled to disk or captured in error logs.
+			c.Next()
+			return
+		}
 
 		path := c.Request.URL.Path
 		if !shouldLogRequest(path) {

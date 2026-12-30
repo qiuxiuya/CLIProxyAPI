@@ -9,6 +9,28 @@
 # The compatibility notes at the end show old spellings for existing deployments.
 config-version: 8
 
+# Optional outbound request masking (Magpie-style placeholders restored in responses).
+# sanitize:
+#   enabled: false
+#   secrets: true
+#   personal: false
+#   words: []
+#   words-any-case: false
+#   words-whole: false
+#   rules: []
+#   kinds: {}
+#   actions: {}
+#   allow: []
+#   shape: false
+#   no-restore: false
+#   max-bytes: 4194304
+#   strict: false
+#   model: false            # local AstrLink Guard detector for names/addresses
+#   model-dir: ""           # empty: CLIPROXY_HOME/model or the user cache
+#   min-score: 0.8          # confidence a model find needs
+#   timeout-ms: 2000        # how long a request waits for the local model
+#   allow-degraded: true    # continue with rules when the model is unavailable
+
 # Optional model catalog sources: http(s) URLs or absolute local file paths.
 # Each explicit source overrides --local-model; otherwise --local-model uses
 # embedded catalogs, and normal mode uses the official remote sources.

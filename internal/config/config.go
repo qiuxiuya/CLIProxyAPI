@@ -18,6 +18,9 @@ type Config struct {
 	// Models selects optional catalog sources independently for each catalog.
 	Models ModelCatalogs `yaml:"models" json:"models"`
 
+	// Sanitize masks outbound request text and restores placeholders in responses.
+	Sanitize SanitizeConfig `yaml:"sanitize,omitempty" json:"sanitize,omitempty"`
+
 	SDKConfig `yaml:",inline"`
 	// Host is the network host/interface on which the API server will bind.
 	// Default is empty ("") to bind all interfaces (IPv4 + IPv6). Use "127.0.0.1" or "localhost" for local-only access.

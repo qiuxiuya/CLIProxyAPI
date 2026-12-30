@@ -64,12 +64,12 @@ type upstreamAttempt struct {
 }
 
 func requestLogCaptureEnabled(cfg *config.Config) bool {
-	return cfg != nil && cfg.RequestLog && !cfg.CommercialMode
+	return cfg != nil && cfg.RequestLog && !cfg.CommercialMode && !cfg.Sanitize.Enabled
 }
 
 // RecordAPIRequest stores the upstream request metadata in Gin context for request logging.
 func RecordAPIRequest(ctx context.Context, cfg *config.Config, info UpstreamRequestLog) {
-	if cfg == nil || cfg.CommercialMode {
+	if cfg == nil || cfg.CommercialMode || cfg.Sanitize.Enabled {
 		return
 	}
 	// Check the immutable policy and request-scoped capture before accessing the pooled Gin context.
@@ -325,7 +325,7 @@ func deferAPIRequest(ginCtx *gin.Context, info UpstreamRequestLog) {
 }
 
 func deferredResponseCaptureEnabled(ctx context.Context, cfg *config.Config) bool {
-	if cfg == nil || cfg.CommercialMode || cfg.RequestLog {
+	if cfg == nil || cfg.CommercialMode || cfg.RequestLog || cfg.Sanitize.Enabled {
 		return false
 	}
 	return !logging.DeferredAPIRequestCaptureDisabled(ctx)
@@ -534,7 +534,7 @@ type APIResponseStreamLogger struct {
 // BindAPIResponseStreamLogger captures the current request's logging targets synchronously
 // so an asynchronous stream worker never reads or mutates a pooled Gin context.
 func BindAPIResponseStreamLogger(ctx context.Context, cfg *config.Config) *APIResponseStreamLogger {
-	if cfg == nil || cfg.CommercialMode {
+	if cfg == nil || cfg.CommercialMode || cfg.Sanitize.Enabled {
 		return nil
 	}
 	if !requestLogCaptureEnabled(cfg) {
@@ -735,7 +735,7 @@ func appendChunkToAttempt(attempt *upstreamAttempt, data []byte, write func([]by
 
 // RecordAPIWebsocketRequest stores an upstream websocket request event in Gin context.
 func RecordAPIWebsocketRequest(ctx context.Context, cfg *config.Config, info UpstreamRequestLog) {
-	if cfg == nil || cfg.CommercialMode {
+	if cfg == nil || cfg.CommercialMode || cfg.Sanitize.Enabled {
 		return
 	}
 	if !cfg.RequestLog {
@@ -797,7 +797,7 @@ func RecordAPIWebsocketHandshake(ctx context.Context, cfg *config.Config, status
 // RecordAPIWebsocketUpgradeRejection stores a rejected websocket upgrade as an HTTP attempt.
 func RecordAPIWebsocketUpgradeRejection(ctx context.Context, cfg *config.Config, info UpstreamRequestLog, status int, headers http.Header, body []byte) {
 	logging.SetResponseHeaders(ctx, headers)
-	if cfg == nil || cfg.CommercialMode {
+	if cfg == nil || cfg.CommercialMode || cfg.Sanitize.Enabled {
 		return
 	}
 	// Check the immutable policy and request-scoped capture before accessing the pooled Gin context.

@@ -97,6 +97,18 @@ func DeferredAPICaptureFromContext(ctx context.Context) *DeferredAPICapture {
 	return capture
 }
 
+type privateRequestKey struct{}
+
+// WithPrivateRequest suppresses payload-bearing diagnostics even on failed attempts.
+func WithPrivateRequest(ctx context.Context) context.Context {
+	return context.WithValue(WithDeferredAPIRequestCaptureDisabled(ctx), privateRequestKey{}, true)
+}
+
+// PrivateRequest reports whether payload-bearing diagnostics are suppressed for ctx.
+func PrivateRequest(ctx context.Context) bool {
+	return ctx != nil && ctx.Value(privateRequestKey{}) == true
+}
+
 // InheritDeferredCapture propagates error-only capture policy and any request-scoped
 // DeferredAPICapture holder from src to dst.
 func InheritDeferredCapture(dst, src context.Context) context.Context {
@@ -105,6 +117,9 @@ func InheritDeferredCapture(dst, src context.Context) context.Context {
 	}
 	if src == nil {
 		return dst
+	}
+	if PrivateRequest(src) {
+		return WithPrivateRequest(dst)
 	}
 	if DeferredAPIRequestCaptureDisabled(dst) || DeferredAPIRequestCaptureDisabled(src) {
 		return WithDeferredAPIRequestCaptureDisabled(dst)
