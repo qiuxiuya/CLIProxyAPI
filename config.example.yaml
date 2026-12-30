@@ -26,7 +26,7 @@ config-version: 8
 #   max-bytes: 4194304
 #   strict: false
 #   model: false            # local AstrLink Guard detector for names/addresses
-#   model-dir: ""           # empty: CLIPROXY_HOME/model or the user cache
+#   model-dir: ""           # empty: "model" relative to the working directory
 #   min-score: 0.8          # confidence a model find needs
 #   timeout-ms: 2000        # how long a request waits for the local model
 #   allow-degraded: true    # continue with rules when the model is unavailable

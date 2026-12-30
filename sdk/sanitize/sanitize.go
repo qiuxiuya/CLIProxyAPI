@@ -47,8 +47,8 @@ type Config struct {
 	// Model enables the local AstrLink Guard detector, which finds names and
 	// addresses that the deterministic rules miss.
 	Model bool `yaml:"model" json:"model"`
-	// ModelDir is where the pinned model files live. Empty uses the default
-	// cache location (CLIPROXY_HOME/model or the user cache).
+	// ModelDir is where the pinned model files live. Empty uses "model"
+	// relative to the process working directory.
 	ModelDir string `yaml:"model-dir" json:"model-dir"`
 	// MinScore is the minimum confidence a model find needs (default 0.8).
 	MinScore float64 `yaml:"min-score" json:"min-score"`

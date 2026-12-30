@@ -4,12 +4,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/MoeForge/moego/json"
 	"github.com/gin-gonic/gin"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
+	"github.com/router-for-me/CLIProxyAPI/v8/sdk/sanitize"
 )
 
 func TestSanitizeConfigHandlers(t *testing.T) {
@@ -50,6 +53,69 @@ func TestSanitizeConfigHandlers(t *testing.T) {
 	saved, err := config.ReadConfigFile(path)
 	if err != nil || !strings.Contains(string(saved), "sanitize:") {
 		t.Fatalf("saved=%s err=%v", saved, err)
+	}
+}
+
+func TestSanitizeRecordsHandlers(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	path := t.TempDir() + "/config.yaml"
+	if errWrite := os.WriteFile(path, []byte("{}\n"), 0o600); errWrite != nil {
+		t.Fatalf("write config: %v", errWrite)
+	}
+	h := NewHandler(&config.Config{Sanitize: sanitize.Config{Enabled: true, Secrets: true, Personal: true}}, path, nil)
+	r := gin.New()
+	r.GET("/sanitize/records", h.GetSanitizeRecords)
+	r.GET("/sanitize/records/summary", h.GetSanitizeSummary)
+	r.GET("/sanitize/records/detail", h.GetSanitizeRecord)
+	r.POST("/sanitize/preview", h.PostSanitizePreview)
+	r.POST("/sanitize/records/clear", h.PostSanitizeClear)
+
+	sanitize.SetRecordsDir(filepath.Join(t.TempDir(), "records"))
+	t.Cleanup(func() {
+		_ = sanitize.Clear()
+		sanitize.SetRecordsDir("")
+	})
+
+	rec := sanitize.Add(sanitize.Record{
+		Path: "/v1/chat/completions", Model: "gpt-5", N: 1,
+		Values: []sanitize.Value{{Placeholder: "{{EMAIL_aaaaaaaa}}", Kind: "EMAIL", By: "rule", N: 1}},
+	})
+
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/sanitize/records?limit=10", nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "EMAIL") {
+		t.Fatalf("records: %d %s", w.Code, w.Body.String())
+	}
+
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/sanitize/records/summary?days=7", nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"requests":1`) {
+		t.Fatalf("summary: %d %s", w.Code, w.Body.String())
+	}
+
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/sanitize/records/detail?key="+strconv.FormatInt(rec.Key, 10), nil))
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "gpt-5") {
+		t.Fatalf("detail: %d %s", w.Code, w.Body.String())
+	}
+
+	w = httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/sanitize/preview", strings.NewReader(`{"text":"mail me at alice@northwind-labs.io"}`))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "{{EMAIL_") || !strings.Contains(w.Body.String(), `"hits"`) {
+		t.Fatalf("preview: %d %s", w.Code, w.Body.String())
+	}
+
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/sanitize/records/clear", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("clear: %d %s", w.Code, w.Body.String())
+	}
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/sanitize/records?limit=10", nil))
+	if strings.Contains(w.Body.String(), "EMAIL") {
+		t.Fatalf("records survived clear: %s", w.Body.String())
 	}
 }
 

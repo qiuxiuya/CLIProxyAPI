@@ -21,7 +21,7 @@ import (
 // ModelName is the identifier reported for the bundled local detector.
 const ModelName = "astrlink-guard"
 
-// DefaultModelDir is resolved under CLIPROXY_HOME or the user cache dir when
+// DefaultModelDir is the working-directory-relative path used when
 // Config.ModelDir is empty.
 const DefaultModelDir = "model"
 
@@ -50,18 +50,11 @@ var modelDownloadURL = modelBaseURL
 // ErrModelUnavailable reports that the local model could not be loaded.
 var ErrModelUnavailable = errors.New("local sanitize model unavailable")
 
-// ResolveModelDir returns the directory the local model lives in.
+// ResolveModelDir returns the directory the local model lives in: the
+// configured path, or DefaultModelDir relative to the process working directory.
 func ResolveModelDir(dir string) string {
-	dir = strings.TrimSpace(dir)
-	if dir != "" {
-		return dir
-	}
-	if root := strings.TrimSpace(os.Getenv("CLIPROXY_HOME")); root != "" {
-		return filepath.Join(root, DefaultModelDir)
-	}
-	cache, err := os.UserCacheDir()
-	if err == nil {
-		return filepath.Join(cache, "cliproxyapi", DefaultModelDir)
+	if trimmed := strings.TrimSpace(dir); trimmed != "" {
+		return trimmed
 	}
 	return DefaultModelDir
 }

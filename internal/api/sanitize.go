@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/MoeForge/moego/ojson"
 	"github.com/gin-gonic/gin"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/logging"
@@ -16,6 +18,44 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/sanitize"
 	log "github.com/sirupsen/logrus"
 )
+
+// buildSanitizeRecord summarizes what masking swapped in one request. It
+// records placeholders, kinds and hints only; never the masked values.
+func buildSanitizeRecord(c *gin.Context, body []byte, hits []redact.Hit, took time.Duration) sanitize.Record {
+	rec := sanitize.Record{
+		Time:      time.Now(),
+		TookMS:    took.Milliseconds(),
+		Path:      c.Request.URL.Path,
+		Protocol:  c.Request.URL.Path,
+		RequestID: logging.GetGinRequestID(c),
+	}
+	if doc := ojson.ParseBytes(body); doc.Exists() {
+		if model := doc.Get("model"); model.Type == ojson.String {
+			rec.Model = model.Str
+		}
+	}
+	for _, h := range hits {
+		v := sanitize.Value{
+			Placeholder: h.Placeholder,
+			Kind:        h.Kind,
+			By:          h.By,
+			Head:        h.Head,
+			Len:         h.Len,
+			Action:      h.Action,
+		}
+		if v.Action == redact.Block {
+			rec.Blocked = true
+		}
+		if v.Action == redact.Warn {
+			v.N = 1
+		} else {
+			v.N = 1
+			rec.N++
+		}
+		rec.Values = append(rec.Values, v)
+	}
+	return rec
+}
 
 // configureSanitizeStorage points the placeholder key and sent-history at the
 // directory beside the configuration file. It must run before requests arrive.
@@ -34,6 +74,9 @@ func (s *Server) configureSanitizeStorage(cfg *config.Config) {
 	}
 	redact.SetKeyPath(filepath.Join(dir, "redact.key"))
 	redact.SetSentPath(filepath.Join(dir, "redact-sent"))
+	// Records live beside the placeholder key so operators can inspect or
+	// clear them with the rest of the config directory.
+	sanitize.SetRecordsDir(filepath.Join(dir, "sanitize-records"))
 }
 
 // isSanitizeRoute reports whether the request targets a model API route that
@@ -142,15 +185,22 @@ func (s *Server) sanitizeMiddleware() gin.HandlerFunc {
 				}
 			}
 		}
+		began := time.Now()
 		opts := sc.Options()
 		var hits []redact.Hit
 		opts.Seen = func(h redact.Hit) { hits = append(hits, h) }
 		clean, _ := redact.MaskJSON(body, opts)
+		rec := buildSanitizeRecord(c, body, hits, time.Since(began))
 		for _, h := range hits {
 			if h.Action == redact.Block {
+				rec.Blocked = true
+				sanitize.Add(rec)
 				c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "sanitize_blocked", "kind": h.Kind})
 				return
 			}
+		}
+		if len(hits) > 0 || rec.N > 0 {
+			rec = sanitize.Add(rec)
 		}
 		c.Request = c.Request.WithContext(logging.WithPrivateRequest(c.Request.Context()))
 		restore := !sc.NoRestore
@@ -169,6 +219,9 @@ func (s *Server) sanitizeMiddleware() gin.HandlerFunc {
 		c.Writer = wrapper
 		defer func() {
 			wrapper.Finish()
+			if rec.Key != 0 {
+				sanitize.Restored(rec.Key, wrapper.rw.Put(), wrapper.rw.Unresolved())
+			}
 			c.Writer = wrapper.ResponseWriter
 		}()
 		c.Next()

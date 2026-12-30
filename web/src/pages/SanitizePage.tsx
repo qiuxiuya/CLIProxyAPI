@@ -8,8 +8,11 @@ import { IconRefreshCw, IconShield } from '@/components/ui/icons';
 import {
   sanitizeApi,
   type SanitizeModelStatus,
+  type SanitizePreviewResponse,
+  type SanitizeRecord,
   type SanitizeRule,
-  type SanitizeSettings
+  type SanitizeSettings,
+  type SanitizeSummary
 } from '@/services/api/sanitize';
 import { useAuthStore, useConfigStore, useNotificationStore } from '@/stores';
 import styles from './SanitizePage.module.scss';
@@ -110,6 +113,22 @@ export function SanitizePage() {
   const [fetchingModel, setFetchingModel] = useState(false);
   const [error, setError] = useState('');
 
+  const [summaryDays, setSummaryDays] = useState(7);
+  const [summary, setSummary] = useState<SanitizeSummary | null>(null);
+  const [records, setRecords] = useState<SanitizeRecord[]>([]);
+  const [recordsMore, setRecordsMore] = useState(false);
+  const [recordsLoading, setRecordsLoading] = useState(false);
+  const [filterKind, setFilterKind] = useState('');
+  const [filterBy, setFilterBy] = useState('');
+  const [filterQ, setFilterQ] = useState('');
+  const [onlyBlocked, setOnlyBlocked] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState<SanitizeRecord | null>(null);
+  const [revealed, setRevealed] = useState<Record<string, string>>({});
+  const [previewText, setPreviewText] = useState('');
+  const [previewResult, setPreviewResult] = useState<SanitizePreviewResponse | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [clearing, setClearing] = useState(false);
+
   const disabled = connectionStatus !== 'connected';
   const dirty = useMemo(
     () =>
@@ -151,9 +170,113 @@ export function SanitizePage() {
     }
   }, [disabled, loadModel]);
 
+  const loadRecords = useCallback(
+    async (before?: string) => {
+      if (disabled) return;
+      setRecordsLoading(true);
+      try {
+        const res = await sanitizeApi.getRecords({
+          before,
+          limit: 50,
+          kind: filterKind || undefined,
+          by: filterBy || undefined,
+          blocked: onlyBlocked || undefined,
+          q: filterQ.trim() || undefined
+        });
+        setRecords((current) => (before ? [...current, ...res.records] : res.records));
+        setRecordsMore(Boolean(res.more));
+      } catch {
+        if (!before) setRecords([]);
+        setRecordsMore(false);
+      } finally {
+        setRecordsLoading(false);
+      }
+    },
+    [disabled, filterKind, filterBy, onlyBlocked, filterQ]
+  );
+
+  const loadSummary = useCallback(async () => {
+    if (disabled) return;
+    try {
+      setSummary(await sanitizeApi.getSummary(summaryDays));
+    } catch {
+      setSummary(null);
+    }
+  }, [disabled, summaryDays]);
+
   useEffect(() => {
     void loadSettings();
   }, [loadSettings]);
+
+  useEffect(() => {
+    void loadSummary();
+  }, [loadSummary]);
+
+  useEffect(() => {
+    void loadRecords();
+  }, [loadRecords]);
+
+  useEffect(() => {
+    if (disabled) return;
+    const timer = window.setInterval(() => {
+      void loadSummary();
+      void loadRecords();
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [disabled, loadSummary, loadRecords]);
+
+  const handlePreview = async () => {
+    if (!previewText.trim()) return;
+    setPreviewing(true);
+    try {
+      setPreviewResult(await sanitizeApi.preview(previewText));
+    } catch (err: unknown) {
+      showNotification(
+        `${t('notification.update_failed')}${err instanceof Error ? `: ${err.message}` : ''}`,
+        'error'
+      );
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const handleReveal = async (placeholder: string) => {
+    if (revealed[placeholder] !== undefined) {
+      setRevealed((current) => {
+        const next = { ...current };
+        delete next[placeholder];
+        return next;
+      });
+      return;
+    }
+    try {
+      const res = await sanitizeApi.getValue(placeholder);
+      setRevealed((current) => ({ ...current, [placeholder]: res.value }));
+    } catch {
+      showNotification(t('sanitize.value_unavailable'), 'error');
+    }
+  };
+
+  const handleClearRecords = async () => {
+    setClearing(true);
+    try {
+      await sanitizeApi.clearRecords();
+      setRecords([]);
+      setRecordsMore(false);
+      setSummary(null);
+      setSelectedRecord(null);
+      setRevealed({});
+      showNotification(t('sanitize.records_cleared'), 'success');
+      void loadSummary();
+    } catch (err: unknown) {
+      showNotification(
+        `${t('notification.update_failed')}${err instanceof Error ? `: ${err.message}` : ''}`,
+        'error'
+      );
+    } finally {
+      setClearing(false);
+    }
+  };
 
   const updateSetting = <K extends keyof SanitizeSettings>(key: K, value: SanitizeSettings[K]) => {
     setSettings((current) => ({ ...current, [key]: value }));
@@ -231,6 +354,279 @@ export function SanitizePage() {
       </div>
 
       {error ? <div className="error-box">{error}</div> : null}
+
+      <Card title={<span><IconShield size={18} /> {t('sanitize.records_title')}</span>}>
+        <div className={styles.toolbar}>
+          <div className={styles.segmented}>
+            {[7, 30].map((days) => (
+              <button
+                key={days}
+                type="button"
+                className={days === summaryDays ? `${styles.segBtn} ${styles.segBtnActive}` : styles.segBtn}
+                onClick={() => setSummaryDays(days)}
+              >
+                {t('sanitize.days', { days })}
+              </button>
+            ))}
+          </div>
+          <span className={styles.spacer} />
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              void loadSummary();
+              void loadRecords();
+            }}
+            disabled={disabled || recordsLoading}
+          >
+            <IconRefreshCw size={15} />
+            {t('common.refresh')}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleClearRecords()}
+            loading={clearing}
+            disabled={disabled}
+          >
+            {t('sanitize.records_clear')}
+          </Button>
+        </div>
+
+        {summary ? (
+          <div className={styles.summaryGrid}>
+            <div className={styles.statCard}>
+              <div className={styles.statValue}>{summary.n.toLocaleString()}</div>
+              <div className={styles.statLabel}>{t('sanitize.stat_values_masked')}</div>
+            </div>
+            <div className={styles.statCard}>
+              <div className={styles.statValue}>{summary.distinct.toLocaleString()}</div>
+              <div className={styles.statLabel}>{t('sanitize.stat_distinct')}</div>
+            </div>
+            <div className={styles.statCard}>
+              <div className={styles.statValue}>{summary.requests.toLocaleString()}</div>
+              <div className={styles.statLabel}>{t('sanitize.stat_requests')}</div>
+            </div>
+            <div className={styles.statCard}>
+              <div className={styles.statValue}>{summary.blocked ?? 0}</div>
+              <div className={styles.statLabel}>{t('sanitize.stat_blocked')}</div>
+            </div>
+            <div className={styles.statCard}>
+              <div className={styles.statValue}>{summary.putBack ?? 0}</div>
+              <div className={styles.statLabel}>{t('sanitize.stat_restored')}</div>
+            </div>
+          </div>
+        ) : null}
+
+        {summary?.days?.length ? (
+          <div className={styles.daysBars}>
+            {summary.days.map((d, index) => {
+              const max = Math.max(1, ...summary.days.map((x) => x.n));
+              return (
+                <div
+                  key={d.day}
+                  className={
+                    index === summary.days.length - 1
+                      ? `${styles.dayBar} ${styles.dayBarToday}`
+                      : styles.dayBar
+                  }
+                  style={{ height: `${Math.max(4, (100 * d.n) / max)}%` }}
+                  title={t('sanitize.day_tip', {
+                    day: d.day,
+                    values: d.n,
+                    requests: d.requests
+                  })}
+                />
+              );
+            })}
+          </div>
+        ) : null}
+
+        <div className={styles.toolbar}>
+          <input
+            className="input"
+            placeholder={t('sanitize.filter_q_placeholder')}
+            value={filterQ}
+            onChange={(e) => setFilterQ(e.target.value)}
+            style={{ width: 200 }}
+          />
+          <input
+            className="input"
+            placeholder={t('sanitize.filter_kind_placeholder')}
+            value={filterKind}
+            onChange={(e) => setFilterKind(e.target.value)}
+            style={{ width: 130 }}
+          />
+          <input
+            className="input"
+            placeholder={t('sanitize.filter_by_placeholder')}
+            value={filterBy}
+            onChange={(e) => setFilterBy(e.target.value)}
+            style={{ width: 110 }}
+          />
+          <label className={styles.checkboxLabel}>
+            <input
+              type="checkbox"
+              checked={onlyBlocked}
+              onChange={(e) => setOnlyBlocked(e.target.checked)}
+            />
+            {t('sanitize.filter_blocked')}
+          </label>
+        </div>
+
+        <div className={styles.tableWrap}>
+          <table className={styles.recordsTable}>
+            <thead>
+              <tr>
+                <th>{t('sanitize.col_time')}</th>
+                <th>{t('sanitize.col_path')}</th>
+                <th>{t('sanitize.col_model')}</th>
+                <th>{t('sanitize.col_count')}</th>
+                <th>{t('sanitize.col_values')}</th>
+                <th>{t('sanitize.col_status')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {records.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className={styles.empty}>
+                    {recordsLoading ? t('sanitize.records_loading') : t('sanitize.records_empty')}
+                  </td>
+                </tr>
+              ) : (
+                records.map((record) => (
+                  <tr
+                    key={String(record.key)}
+                    onClick={() => setSelectedRecord(record)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <td>{new Date(record.t).toLocaleString()}</td>
+                    <td className={styles.mono}>{record.path ?? '—'}</td>
+                    <td className={styles.mono}>{record.model ?? '—'}</td>
+                    <td>{record.n}</td>
+                    <td>
+                      {(record.values ?? []).slice(0, 4).map((v, i) => (
+                        <span
+                          key={`${v.p}-${i}`}
+                          className={
+                            v.a === 'block'
+                              ? `${styles.chip} ${styles.chipBlock}`
+                              : v.a === 'warn'
+                                ? `${styles.chip} ${styles.chipWarn}`
+                                : styles.chip
+                          }
+                          title={`${v.k} · ${v.b}${v.h ? ` · ${v.h}…` : ''} · ${v.l}`}
+                        >
+                          {v.k}
+                        </span>
+                      ))}
+                      {(record.values ?? []).length > 4 ? (
+                        <span className={styles.mono}>+{(record.values ?? []).length - 4}</span>
+                      ) : null}
+                    </td>
+                    <td>
+                      {record.blocked ? (
+                        <span className={`${styles.badge} ${styles.chipBlock}`}>
+                          {t('sanitize.status_blocked')}
+                        </span>
+                      ) : (
+                        <span className={`${styles.badge} ${styles.badgeOk}`}>
+                          {t('sanitize.status_masked')}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        {recordsMore ? (
+          <div className={styles.pagination}>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={recordsLoading}
+              onClick={() => {
+                const last = records[records.length - 1];
+                if (last) void loadRecords(String(last.key));
+              }}
+            >
+              {t('sanitize.load_more')}
+            </Button>
+          </div>
+        ) : null}
+
+        {selectedRecord ? (
+          <div className={styles.recordDetails}>
+            <div className={styles.toolbar}>
+              <strong>{t('sanitize.record_detail_title')}</strong>
+              <span className={styles.mono}>{selectedRecord.requestId || '—'}</span>
+              <span className={styles.spacer} />
+              <Button variant="secondary" size="sm" onClick={() => setSelectedRecord(null)}>
+                {t('common.close')}
+              </Button>
+            </div>
+            {(selectedRecord.values ?? []).map((v, i) => (
+              <div key={`${v.p}-${i}`} className={styles.recordValueRow}>
+                <span className={styles.chip}>{v.k}</span>
+                <span className={styles.mono}>{v.b}</span>
+                <span className={styles.detailValue}>{v.p}</span>
+                <span className={styles.mono}>
+                  {v.n}×{v.h ? ` ${v.h}…` : ''} · {v.l}
+                </span>
+                <Button variant="secondary" size="sm" onClick={() => void handleReveal(v.p)}>
+                  {revealed[v.p] !== undefined ? t('sanitize.hide_value') : t('sanitize.reveal_value')}
+                </Button>
+                {revealed[v.p] !== undefined ? (
+                  <span className={styles.detailValue}>{revealed[v.p]}</span>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </Card>
+
+      <Card title={<span>{t('sanitize.preview_title')}</span>}>
+        <div className="form-group">
+          <textarea
+            className="input"
+            rows={4}
+            placeholder={t('sanitize.preview_placeholder')}
+            value={previewText}
+            onChange={(e) => setPreviewText(e.target.value)}
+          />
+        </div>
+        <div className={styles.toolbar}>
+          <Button size="sm" loading={previewing} onClick={() => void handlePreview()}>
+            {t('sanitize.preview_run')}
+          </Button>
+        </div>
+        {previewResult ? (
+          <>
+            <div className={styles.previewResult}>{previewResult.text}</div>
+            {previewResult.hits.length > 0 ? (
+              <div className={styles.toolbar} style={{ marginTop: 10 }}>
+                {previewResult.hits.map((h, i) => (
+                  <span
+                    key={`${h.placeholder}-${i}`}
+                    className={
+                      h.action === 'block'
+                        ? `${styles.chip} ${styles.chipBlock}`
+                        : h.action === 'warn'
+                          ? `${styles.chip} ${styles.chipWarn}`
+                          : styles.chip
+                    }
+                  >
+                    {h.kind} · {h.by}
+                    {h.head ? ` · ${h.head}…` : ''}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </Card>
 
       <Card title={<span><IconShield size={18} /> {t('sanitize.settings_title')}</span>}>
         <div className={styles.settingsGrid}>

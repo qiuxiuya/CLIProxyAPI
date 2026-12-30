@@ -59,6 +59,12 @@ func (s *Server) registerManagementV8Routes() {
 	v8.PATCH("/sanitize", s.mgmt.PutSanitize)
 	v8.GET("/sanitize/model", s.mgmt.GetSanitizeModel)
 	v8.POST("/sanitize/model/fetch", s.mgmt.PostSanitizeModelFetch)
+	v8.GET("/sanitize/records", s.mgmt.GetSanitizeRecords)
+	v8.GET("/sanitize/records/summary", s.mgmt.GetSanitizeSummary)
+	v8.GET("/sanitize/records/detail", s.mgmt.GetSanitizeRecord)
+	v8.GET("/sanitize/value", s.mgmt.GetSanitizeValue)
+	v8.POST("/sanitize/preview", s.mgmt.PostSanitizePreview)
+	v8.POST("/sanitize/records/clear", s.mgmt.PostSanitizeClear)
 
 	v8.GET("/credentials", s.mgmt.ListAuthFiles)
 	v8.POST("/credentials", s.mgmt.UploadAuthFileV8)
