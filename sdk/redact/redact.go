@@ -396,6 +396,18 @@ func HasPlaceholder(s string) bool {
 	return strings.Contains(s, "{{") && placeholderRe.MatchString(s)
 }
 
+// knownPlaceholder says body (a placeholder without its braces) was made
+// by this process and it still remembers a value for it. Text that merely
+// looks like a placeholder — a user pasting {{API_KEY_xxxxxxxx}} — is not
+// a placeholder of ours and is masked like any other value.
+func knownPlaceholder(body string) bool {
+	p := canonical(body)
+	mu.RLock()
+	_, ok := values[p]
+	mu.RUnlock()
+	return ok
+}
+
 // notAVariable turns away what stands in for a value: ${PASS}, <password>, ****.
 func notAVariable(v string) bool {
 	if strings.ContainsAny(v[:1], "$%{<[*") {
@@ -954,7 +966,7 @@ type span struct {
 	bare bool
 }
 
-// Which finder found a value (Hit.By): magpie's rules, the user's own
+// Which finder found a value (Hit.By): the masking engine's rules, the user's own
 // rules, the user's words, the local model (with the Chinese names it
 // brings, which run only with it), or a value masked before (known.go).
 const (
@@ -982,7 +994,7 @@ type Hit struct {
 	Len                           int
 }
 
-// Value is the value behind placeholder p, while this run of magpie
+// Value is the value behind placeholder p, while this run of the proxy
 // remembers it.
 func Value(p string) (string, bool) {
 	mu.RLock()
@@ -1347,7 +1359,7 @@ func mask(raw string, o Options, put func(kind, v string) string, escaped bool) 
 	return apply(raw, found, put, o)
 }
 
-// ruleSpans are what the rules, magpie's and the user's own, find in s,
+// ruleSpans are what the rules, the masking engine's and the user's own, find in s,
 // the text the finders read.
 func ruleSpans(s string, o Options) []span {
 	return memoRules(s, o, func() []span {
@@ -1357,7 +1369,7 @@ func ruleSpans(s string, o Options) []span {
 		var found []span
 		all := rules
 		if o.Secrets && len(o.Rules) > 0 {
-			// the user's first: where one of theirs and one of magpie's find
+			// the user's first: where one of theirs and one of the masking engine's find
 			// the same value, it goes by the name they gave it
 			all = append(customRules(o.Rules), rules...)
 		}
@@ -1978,7 +1990,7 @@ func (r rule) takes(s string, a, b int, ok func(string) bool) bool {
 // Where one of two overlapping values is the user's own (a rule or a
 // word of theirs), what the other has past it is masked still, as a
 // value of its own (pastUsers): the user's rule adds to what is masked
-// and never stops magpie's from masking.
+// and never stops the masking engine's from masking.
 //
 // The user's Masked words win over Never mask: a value on both lists is
 // masked, and so is a word inside a value Never mask lets go, since of
@@ -1992,10 +2004,14 @@ func apply(s string, found []span, put func(kind, v string) string, o Options) (
 	if len(found) == 0 {
 		return s, 0
 	}
-	// nothing inside a placeholder already there, or a made-up key
+	// nothing inside a placeholder this process made and still remembers,
+	// or a made-up key. A lookalike the user wrote themselves is masked.
 	found = outsideShapes(s, found)
 	if strings.Contains(s, "{{") {
 		for _, p := range placeholderRe.FindAllStringIndex(s, -1) {
+			if !knownPlaceholder(s[p[0]+2 : p[1]-2]) {
+				continue
+			}
 			found = slices.DeleteFunc(found, func(f span) bool { return f.start < p[1] && f.end > p[0] })
 		}
 		if len(found) == 0 {
@@ -2124,7 +2140,7 @@ func apply(s string, found []span, put func(kind, v string) string, o Options) (
 // rule for the domain it was masked (LisonFan, #8552). A known value was
 // masked whole before, so none of it goes as written for starting in
 // another: the domain is known too once the rule has masked it, and stays
-// known with the rule taken out. Between magpie's other finders the first
+// known with the rule taken out. Between the masking engine's other finders the first
 // and longest wins, as before.
 func pastUsers(s string, f span, next int, winner string) (int, bool) {
 	users := func(by string) bool { return by == ByYours || by == ByWord }
@@ -2254,7 +2270,7 @@ var (
 // A model doesn't always write a placeholder back as it was given: it
 // writes {{ PHONE_b5puzbfv }} as a template has it, drops a brace, or the
 // braces, or changes the case. Any of those is put back too when what is
-// left names a placeholder this magpie made: its kind and the 8 of its
+// left names a placeholder this the proxy made: its kind and the 8 of its
 // hash, which no other text has by chance (shensmart on Discord).
 func Restore(s string, escaped bool) string { return restore(s, escaped, nil, nil) }
 
@@ -2317,7 +2333,7 @@ func restore(s string, escaped bool, put map[string]int, unresolved *int) string
 }
 
 // unresolvedIn counts placeholders in s that values has no value for.
-// A canonical placeholder is enough to know magpie made one: its kind and
+// A canonical placeholder is enough to know the proxy made one: its kind and
 // eight-letter hash are not ordinary text (canonical).
 func unresolvedIn(s string) int {
 	if !strings.Contains(s, "{{") || !strings.Contains(s, "_") {
@@ -2428,7 +2444,7 @@ const maxPlaceholder = len("{{") + maxKind + len("_") + 8 + len("}}")
 // partialTail is how much of the end of s may be the start of a
 // placeholder the next piece of a stream finishes, in any of the ways
 // Restore takes one back: {{API_, {{ phone_b5, PHONE_b5puzbfv} — or, with
-// no brace before it, a last word that starts as a placeholder this magpie
+// no brace before it, a last word that starts as a placeholder this the proxy
 // made does (PHO, PHONE_b5pu), or is one whose }} may still come.
 func partialTail(s string) int {
 	if n := max(braceTail(s), encodedTail(s)); n > 0 {
@@ -2540,7 +2556,7 @@ func braceTail(s string) int {
 
 // wordTail is the last word of s, where it may be a placeholder's body as
 // a model writes one without braces: the start of one of the kinds this
-// magpie has made placeholders of, up to the 8 of its hash. A word of
+// the proxy has made placeholders of, up to the 8 of its hash. A word of
 // text that only starts like a kind is held for an event and then goes
 // on, unchanged.
 func wordTail(s string) int {

@@ -76,7 +76,7 @@ func (rw *Writer) Header() http.Header { return rw.w.Header() }
 func (rw *Writer) Put() map[string]int { return rw.put }
 
 // Unresolved is how many places in the answer had a placeholder this
-// magpie no longer knows a value for, as after a restart. It is a count:
+// the proxy no longer knows a value for, as after a restart. It is a count:
 // the placeholder itself never leaves the writer.
 func (rw *Writer) Unresolved() int { return rw.missed }
 
@@ -355,9 +355,9 @@ func (rw *Writer) noteUnresolved(s string) {
 }
 
 // waitEvents are the events a stream sends while the model is slow, which
-// say nothing of the answer: Anthropic's ping, which its API and magpie's
+// say nothing of the answer: Anthropic's ping, which its API and the masking engine's
 // encoder send in the middle of a tool call's arguments, Responses'
-// keepalive, and response.in_progress and response.queued, magpie's
+// keepalive, and response.in_progress and response.queued, the masking engine's
 // keepalive on that protocol.
 var waitEvents = []string{"ping", "keepalive", "response.in_progress", "response.queued"}
 

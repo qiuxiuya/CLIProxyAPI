@@ -101,7 +101,7 @@ func codexSession(n, kb int) []byte {
 func BenchmarkMaskLongSession(b *testing.B) { benchLongSession(b, false) }
 
 // BenchmarkMaskLongSessionModel is the same with a model on (one that
-// finds nothing), as magpie masks with its local model.
+// finds nothing), as the proxy masks with its local model.
 func BenchmarkMaskLongSessionModel(b *testing.B) { benchLongSession(b, true) }
 
 func benchLongSession(b *testing.B, model bool) {

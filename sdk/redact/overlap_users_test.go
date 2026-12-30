@@ -44,7 +44,7 @@ func TestUsersRuleLeavesTheRestMasked(t *testing.T) {
 		o:    Options{Secrets: true, Personal: true, Words: []string{"aaa.com.cn"}, Model: (&fakeModel{values: map[string]string{"cn/" + lisonToken: "secret"}}).find},
 		gone: []string{"aaa.com.cn", lisonToken},
 	}, {
-		// the other way round: magpie's value starts first and the
+		// the other way round: the engine's value starts first and the
 		// user's runs on past it
 		name: "user's runs past",
 		s:    "deploy key Zq7Wx9Kp3Lm2Rt8VbN4c.ACME-PROJ-7731 now",
@@ -213,8 +213,8 @@ func TestModelLinkKeyMasked(t *testing.T) {
 	// as goes as it was
 	for _, s := range []string{
 		"https://www.cnbc.com/2026/10/23/sk-hynix-third-quarter-profit.html",
-		"https://github.com/yetone/magpie/commit/9f13800138000abc9f13800138000abc9f138001",
-		"https://github.com/yetone/magpie/blob/main/internal/redact/PaymentClientHandler.go",
+		"https://github.com/yetone/proxy/commit/9f13800138000abc9f13800138000abc9f138001",
+		"https://github.com/yetone/proxy/blob/main/internal/redact/PaymentClientHandler.go",
 		"https://example.com/sessions/550e8400-e29b-41d4-a716-446655440000/view",
 		"https://www.youtube.com/watch?v=dQw4w9WgXcQ",
 		"https://api.acme.io/v1/requests/req_011CSxkQ9pLmZnBv3Rt8Wq2y",

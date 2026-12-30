@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// sentGens is two generations of a memo as a busy magpie holds them:
+// sentGens is two generations of a memo as a busy the proxy holds them:
 // n entries each, a quarter of the older's keys in the newer too, with
 // other spans there.
 func sentGens(n int) (cur, old map[sentKey][]span) {

@@ -9,7 +9,7 @@
 # The compatibility notes at the end show old spellings for existing deployments.
 config-version: 8
 
-# Optional outbound request masking (Magpie-style placeholders restored in responses).
+# Optional outbound request masking (placeholders restored in responses).
 # sanitize:
 #   enabled: false
 #   secrets: true

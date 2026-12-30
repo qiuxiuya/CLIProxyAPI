@@ -2132,7 +2132,7 @@
     "description": "在请求离开服务器前对密钥、个人数据和自定义词条脱敏，并在响应中还原占位符。",
     "settings_title": "脱敏设置",
     "enabled": "启用出站脱敏",
-    "enabled_desc": "按 Magpie 隐私脱敏规则处理发往上游的模型请求",
+    "enabled_desc": "按脱敏规则处理发往上游的模型请求",
     "secrets": "脱敏密钥",
     "secrets_desc": "API 密钥、私钥、令牌与密码",
     "personal": "脱敏个人数据",

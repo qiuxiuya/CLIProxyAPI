@@ -1,5 +1,5 @@
-// Package guard runs the CPU inference path adapted from Magpie (MIT).
-// The original code is Copyright (c) 2026 yetone; see third_party/magpie-guard.
+// Package guard runs the CPU inference path for the local detector.
+// Portions are Copyright (c) 2026 yetone, MIT License; see sdk/redact/LICENSE.
 package guard
 
 import (

@@ -2156,7 +2156,7 @@
     "description": "在請求離開伺服器前對密鑰、個人資料與自訂詞條脫敏，並在回應中還原佔位符。",
     "settings_title": "脫敏設定",
     "enabled": "啟用出站脫敏",
-    "enabled_desc": "依 Magpie 隱私脫敏規則處理發往上遊的模型請求",
+    "enabled_desc": "依脫敏規則處理發往上遊的模型請求",
     "secrets": "脫敏密鑰",
     "secrets_desc": "API 密鑰、私鑰、權杖與密碼",
     "personal": "脫敏個人資料",

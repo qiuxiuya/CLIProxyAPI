@@ -89,7 +89,7 @@ func sameSpans(a, b []span) bool {
 // A write after the first adds only the texts sent since to the end of
 // the file and counts them in its head: a turn's few texts no longer
 // write the whole memo (some 1.5 MB) again. The file read back, by this
-// magpie or one before it (binary.Uvarint), holds every text.
+// the proxy or one before it (binary.Uvarint), holds every text.
 func TestSentFileGrowsByWhatWasSent(t *testing.T) {
 	cur, old := sentGens(2000)
 	path := sentOnDisk(t, cur, old)
@@ -134,7 +134,7 @@ func TestSentFileGrowsByWhatWasSent(t *testing.T) {
 	}
 }
 
-// Started again on a file texts were added to, magpie reads them all,
+// Started again on a file texts were added to, the proxy reads them all,
 // and adds to the file from there.
 func TestSentFileAddedToOutlivesARestart(t *testing.T) {
 	cur, old := sentGens(500)
@@ -172,7 +172,7 @@ func TestSentFileAddedToOutlivesARestart(t *testing.T) {
 	}
 }
 
-// An add cut off before it was counted (magpie or the computer stopped
+// An add cut off before it was counted (the proxy or the computer stopped
 // between the two) leaves the file's texts as they were with more after
 // them: they are read, and the next write is the whole memo.
 func TestSentFileUncountedAddIsLeft(t *testing.T) {
@@ -225,7 +225,7 @@ func must[T any](v T, err error) T {
 
 // What a turnover let go of leaves the file at the next whole write: the
 // file never holds a quarter more texts than the memo (and 256), nor
-// more than a magpie reads.
+// more than a the proxy reads.
 func TestSentFileWrittenWholeAfterATurnover(t *testing.T) {
 	path := sentOnDisk(t, map[sentKey][]span{}, map[sentKey][]span{})
 	for i := 0; i < 20; i++ {

@@ -1,3 +1,3 @@
-The masking engine under sdk/redact is adapted from Magpie
-(https://github.com/yetone/magpie), Copyright (c) 2026 yetone, MIT License.
+The masking engine under sdk/redact is derived in part from code
+Copyright (c) 2026 yetone, licensed under the MIT License.
 See LICENSE in this directory for the full license text.

@@ -21,7 +21,7 @@ import (
 // at a multiple of prepAlign.
 
 const (
-	prepMagic = "magpie guard w1\n"
+	prepMagic = "cpa guard w1\n"
 	prepAlign = 64
 )
 

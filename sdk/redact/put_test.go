@@ -56,7 +56,7 @@ func TestWriterPutCounts(t *testing.T) {
 	}
 }
 
-// A reply can carry a placeholder this magpie no longer has a value for,
+// A reply can carry a placeholder this the proxy no longer has a value for,
 // as after a restart. The writer reports each such place as unresolved,
 // separately from the places it put back (#8214).
 func TestWriterCountsUnresolvedPlaceholders(t *testing.T) {

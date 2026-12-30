@@ -77,14 +77,14 @@ func TestNumberedNameShapedSecretsMasked(t *testing.T) {
 	}
 }
 
-// What a running magpie had remembered of such a name, the model alone
+// What a running the proxy had remembered of such a name, the model alone
 // having taken it for a secret, is not masked again as known where no
 // password goes: the reporter's next request had Fail2Ban as known
 // ("之前见过"). Found by a rule, or where a password goes, it is.
 func TestKnownNumberedNameGoesAsWritten(t *testing.T) {
 	Forget()
 	defer Forget()
-	// as an older magpie remembered it: masked as the model's, at its score
+	// as an older the proxy remembered it: masked as the model's, at its score
 	p := placeholder("SECRET", "Fail2Ban")
 	noteScores("Fail2Ban", []span{{0, len("Fail2Ban"), "SECRET", ByModel, 0.93, false}})
 	o := Options{Secrets: true, Personal: true, Model: scoredModel()}

@@ -23,7 +23,7 @@ import (
 // matches it. Matched as known, it goes as the same placeholder again.
 //
 // What is known is what values holds (in memory only, bounded by
-// maxValues): the values of the placeholders made since magpie started,
+// maxValues): the values of the placeholders made since the proxy started,
 // for every request alike, since a placeholder is the same for the same
 // value whichever conversation it is in.
 
@@ -145,7 +145,7 @@ func (o Options) coversKind(kind string) bool {
 // A value the model alone found is known at the score it had: it is
 // masked again as known only while the user's slider (Options.MinScore)
 // is at or below that. Moving the slider up did nothing to what the model
-// had found at a lower score, until magpie started again ("即使把匹配拉到
+// had found at a lower score, until the proxy started again ("即使把匹配拉到
 // 0.95，也是一样行为", _kaichen on X, 10-28). One any other finder found
 // (a rule, the user's words or rules) is known whatever the slider says,
 // as it was.
@@ -217,14 +217,14 @@ func knownSpans(s string, o Options) []span {
 			}
 			if scored && sc < ruleFound && k.kind == "SECRET" && wordsOnly(k.v) && !assignedSecret(s, i) {
 				// words the model alone took for a secret, as modelFits
-				// lets go now: what a magpie before it had remembered
+				// lets go now: what a the proxy before it had remembered
 				// (drizzle-orm, dniray on Discord, v0.1.1976)
 				continue
 			}
 			if scored && sc < ruleFound && k.kind == "SECRET" && codeName(k.v) && !credentialAt(s, i) {
 				// a name in code the model alone took for a secret, as
 				// modelFits lets go: Fail2Ban, masked once (as a flag's
-				// value, or by a magpie before codeName took it) went as
+				// value, or by a the proxy before codeName took it) went as
 				// {{SECRET_…}} wherever the user wrote it after (Eiv92wa
 				// on X)
 				continue
@@ -339,7 +339,7 @@ var sentMemo struct {
 
 // sentKey is the first half of a text's keyed hash. 128 bits keep the
 // texts remembered (2^18 at most) apart as well as 256 do, and a text is
-// held in 20 bytes of a map where it took 56: a live magpie's 51,928
+// held in 20 bytes of a map where it took 56: a live the masking engine's 51,928
 // texts held 5.8 MB, 1.9 MB this way (BenchmarkSentHeld).
 type sentKey [16]byte
 
@@ -353,7 +353,7 @@ type sentPlace struct {
 }
 
 // sentNames are the kinds and finders' names the memo's places name,
-// each once; held with sentMemo. They are few (magpie's kinds, the
+// each once; held with sentMemo. They are few (the masking engine's kinds, the
 // user's own rules' and the finders), and never let go: a generation
 // kept anywhere names them by index.
 var sentNames struct {

@@ -22,7 +22,7 @@ import (
 // written, and a value known from another conversation went as written
 // where it had gone masked. The prefix changed at its first message, and
 // the conversation was written to the vendor's cache whole again on every
-// account it was on (unscientific-9 on Discord: after updating magpie, the
+// account it was on (unscientific-9 on Discord: after updating the proxy, the
 // conversation resumed read only ~640 tokens from the cache).
 //
 // The file holds what the memo does, nothing of a value: a keyed hash of
@@ -37,8 +37,8 @@ const sentSaveAfter = 5 * time.Second
 // keyed each text by its whole hash; it is read too, its keys cut to the
 // half the memo keeps, so an update goes on with what it remembered.
 const (
-	sentMagic   = "magpie-sent 2\n"
-	sentMagicV1 = "magpie-sent 1\n"
+	sentMagic   = "cpa-sent 2\n"
+	sentMagicV1 = "cpa-sent 1\n"
 )
 
 var sentFile struct {
@@ -76,7 +76,7 @@ type sentDiskState struct {
 
 // sentCountWidth is the bytes a whole write gives the file's count: a
 // uvarint padded with continuation bytes (binary.Uvarint reads it, as
-// every magpie has), so the count can be written again in place as texts
+// every the proxy has), so the count can be written again in place as texts
 // are added. Five hold 2^35, past the 2*sentEntries a file may hold.
 const sentCountWidth = 5
 
@@ -237,7 +237,7 @@ func FlushSent() {
 	// encoded straight from both generations, in one buffer of the
 	// file's size: a merged copy of the memo and a buffer grown by
 	// doubling were ~8 MB of garbage a write of a 2 MB file, every 5s
-	// while requests came (2.5 GB of a live magpie's 10 hours)
+	// while requests came (2.5 GB of a live the masking engine's 10 hours)
 	b, n := encodeSentGensN(&sentMemo.cur, &sentMemo.old, sentSize)
 	sentMemo.Unlock()
 	sentSize = len(b)
@@ -254,7 +254,7 @@ func FlushSent() {
 }
 
 // sentRoomFor says the file can take n more texts and stay a file a
-// magpie reads (2*sentEntries at most), and not hold a quarter more than
+// the proxy reads (2*sentEntries at most), and not hold a quarter more than
 // the memo does: what a turnover let go of goes at the next whole
 // write. Called with sentMemo held, and sentSaving.
 func sentRoomFor(n int) bool {
@@ -340,7 +340,7 @@ var sentSaving sync.Mutex
 var sentSize int
 
 // writeSent writes b to path through a temp file renamed over it, so a
-// reader never sees half of it. The folder is not made: it is magpie's,
+// reader never sees half of it. The folder is not made: it is the masking engine's,
 // made with the key before anything is masked, and one gone since (a
 // test's, removed as it ended) is not made again by a write after it.
 func writeSent(path string, b []byte) error {

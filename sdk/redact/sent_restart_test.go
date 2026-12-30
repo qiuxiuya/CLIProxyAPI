@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// restartRedact is magpie started again on the files under dir: nothing
+// restartRedact is the proxy started again on the files under dir: nothing
 // masked or sent is in memory, the key and what was sent are read from
 // disk, as the gateway sets them (SetKeyPath, SetSentPath).
 func restartRedact(t *testing.T, dir string) {
@@ -21,7 +21,7 @@ func restartRedact(t *testing.T, dir string) {
 	SetSentPath(filepath.Join(dir, "redact-sent"))
 }
 
-// A conversation going on after magpie started again (an update) goes
+// A conversation going on after the proxy started again (an update) goes
 // with its earlier turns' bytes, so the vendor's cache of it is read:
 // a value a rule found in a later turn's tool output stays as written in
 // the system prompt that went with it, and a value known from another

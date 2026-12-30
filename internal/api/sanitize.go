@@ -131,7 +131,7 @@ func (s *Server) sanitizePolicyMiddleware() gin.HandlerFunc {
 }
 
 // sanitizeMiddleware masks outbound model requests and restores placeholders
-// in the response, following Magpie's privacy masking.
+// in the response, following the outbound masking rules.
 func (s *Server) sanitizeMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		cfg := s.getConfig()

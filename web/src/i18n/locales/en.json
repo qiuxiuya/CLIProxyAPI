@@ -2132,7 +2132,7 @@
     "description": "Mask secrets, personal data and your own terms before requests leave this server, and restore placeholders in responses.",
     "settings_title": "Redaction Settings",
     "enabled": "Enable Outbound Redaction",
-    "enabled_desc": "Mask outbound model requests following Magpie's privacy masking",
+    "enabled_desc": "Mask outbound model requests with placeholder redaction",
     "secrets": "Mask Secrets",
     "secrets_desc": "API keys, private keys, tokens and passwords",
     "personal": "Mask Personal Data",

@@ -2,12 +2,12 @@ package redact
 
 import "testing"
 
-// A text masked by one magpie and masked again by another process, which
+// A text masked by one the proxy and masked again by another process, which
 // has none of the first's made-up names in memory, comes out as it came:
 // a user name's made-up name, an address's public-ip- name and the
 // placeholders are no values to find. (A made-up key looks like a key, so a
 // process that doesn't know it masks it again; what keeps that from
-// happening between magpies is MaskedAsHeader, maskedBefore.) (Luxzinw on X).
+// happening between the proxys is MaskedAsHeader, maskedBefore.) (Luxzinw on X).
 func TestSecondProcessLeavesStandInsAlone(t *testing.T) {
 	Forget()
 	t.Cleanup(Forget)

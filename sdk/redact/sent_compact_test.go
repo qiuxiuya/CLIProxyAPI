@@ -70,8 +70,8 @@ func sentV1Spans(i int) []span {
 	return sp
 }
 
-// sentFileV1 is a file of n texts as magpie-sent 1 wrote it, spread as a
-// live magpie's was (51,928 texts, 17,319 places): nine in ten with
+// sentFileV1 is a file of n texts as the proxy-sent 1 wrote it, spread as a
+// live the masking engine's was (51,928 texts, 17,319 places): nine in ten with
 // nothing masked, the rest about four places each.
 func sentFileV1(n int) []byte {
 	b := []byte(sentMagicV1)
@@ -161,7 +161,7 @@ func TestSentPlacesKeepWhatWasFound(t *testing.T) {
 	}
 }
 
-// What the memo holds of a live magpie's texts, read from its file: 5.8
+// What the memo holds of a live the masking engine's texts, read from its file: 5.8
 // MB as a map of whole hashes to slices of spans.
 func TestSentMemoHeldSmall(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "redact-sent")
@@ -204,7 +204,7 @@ func heapInUse() uint64 {
 }
 
 // What the memo holds once a file of the texts sent is read: at a live
-// magpie's size, and at the most it keeps (two full generations).
+// the masking engine's size, and at the most it keeps (two full generations).
 func BenchmarkSentHeld(b *testing.B) {
 	for _, c := range []struct {
 		name string

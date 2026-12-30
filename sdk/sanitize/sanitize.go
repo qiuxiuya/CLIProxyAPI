@@ -1,6 +1,6 @@
 // Package sanitize is the shared configuration and request/response helpers
 // for outbound masking and placeholder restoration. The masking rules live in
-// sdk/redact, adapted from Magpie's privacy masking.
+// sdk/redact, the shared outbound masking engine.
 package sanitize
 
 import (
@@ -11,7 +11,7 @@ import (
 )
 
 // Config controls outbound request masking and response restoration.
-// Behavior follows Magpie's privacy masking: secrets, personal data and the
+// Behavior follows the outbound masking rules: secrets, personal data and the
 // user's own words are sent to upstream providers as placeholders, and the
 // placeholders are restored in the response.
 type Config struct {

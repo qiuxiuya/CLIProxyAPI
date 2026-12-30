@@ -38,7 +38,7 @@ const linkWant = "已同步修改 [k9Xq2mZpL7_own.conf](file:///Users/u/proxy/k9
 
 // A placeholder a model writes back encoded, as a link's target, an HTML
 // page or escaped Markdown has it, is the value again, encoded the same
-// way; what isn't one of magpie's stays as it is.
+// way; what isn't one of the masking engine's stays as it is.
 func TestRestoreEncodedPlaceholder(t *testing.T) {
 	holdLinkValues(t)
 	body := linkPlaceholder[2 : len(linkPlaceholder)-2]
@@ -56,7 +56,7 @@ func TestRestoreEncodedPlaceholder(t *testing.T) {
 		// the value goes in encoded as its placeholder came
 		{"/p/%7B%7BSECRET_aaaabbbb%7D%7D_own.conf", "/p/%E6%88%91%E7%9A%84%20conf_own.conf"},
 		{"&#123;&#123;SECRET_aaaabbbb&#125;&#125;", "我的 conf"},
-		// not one of magpie's: another hash
+		// not one of the masking engine's: another hash
 		{"/p/%7B%7BSECRET_zzzzzzzz%7D%7D_own.conf", "/p/%7B%7BSECRET_zzzzzzzz%7D%7D_own.conf"},
 		// a lone encoded brace on one side is the text's own
 		{"a %7B" + body + " b", "a %7B" + linkValue + " b"},
