@@ -129,6 +129,7 @@ func hasPrefixedKey(n string) bool {
 
 // Scrub takes the secrets Mask finds out of s.
 func Scrub(s string) string {
+	purgeIfNeeded()
 	if len(s) < scrubMemoMin {
 		return scrub(s)
 	}
@@ -288,6 +289,7 @@ var headerKeyNotSecret = map[string]bool{"idempotency": true, "cache": true, "pu
 // JSON, line by line; anything else as text. A picture's data is left as
 // it is.
 func ScrubJSON(body []byte) []byte {
+	purgeIfNeeded()
 	if out, ok := scrubJSON(body); ok {
 		return out
 	}

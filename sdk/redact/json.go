@@ -2,7 +2,6 @@ package redact
 
 import (
 	"bytes"
-	"github.com/MoeForge/moego/json"
 	"slices"
 	"sort"
 	"strconv"
@@ -11,6 +10,8 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 	"unsafe"
+
+	"github.com/MoeForge/moego/json"
 )
 
 // kept are the keys whose strings are left alone: ids, names and kinds the
@@ -1587,6 +1588,7 @@ func namedSecret(key, s string) bool {
 // placeholder: either way the text no longer matched its signature, and
 // Anthropic answers 400 "Invalid `signature` in `thinking` block".
 func MaskJSON(body []byte, o Options) ([]byte, int) {
+	purgeIfNeeded()
 	o.sent = true
 	signed, args, defs := scan(body)
 	ri := buildRootIndex(signed, args, defs)
@@ -1761,7 +1763,10 @@ func typeOf(data []byte) string {
 }
 
 // RestoreJSON puts the values back in a response body.
-func RestoreJSON(body []byte) []byte { return restoreJSON(body, nil, nil) }
+func RestoreJSON(body []byte) []byte {
+	purgeIfNeeded()
+	return restoreJSON(body, nil, nil)
+}
 
 // restoreJSON is RestoreJSON, counting in put and unresolved as restore
 // does.
@@ -1787,6 +1792,7 @@ func restoreJSON(body []byte, put map[string]int, unresolved *int) []byte {
 // whose model wrote PERSON_kb32hzkg or {PERSON_kb32hzkg} kept it, while a
 // stream had it put back.
 func heldIn(b []byte) bool {
+	purgeIfNeeded()
 	mu.RLock()
 	defer mu.RUnlock()
 	if len(values) == 0 {

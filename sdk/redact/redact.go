@@ -21,8 +21,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base32"
-	"github.com/MoeForge/moego/json"
-	"github.com/MoeForge/moego/regexp"
 	"html"
 	"net/url"
 	"os"
@@ -31,9 +29,13 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 	"unicode/utf8"
 	"unsafe"
+
+	"github.com/MoeForge/moego/json"
+	"github.com/MoeForge/moego/regexp"
 
 	"golang.org/x/net/publicsuffix"
 
@@ -402,6 +404,7 @@ func HasPlaceholder(s string) bool {
 // a placeholder of ours and is masked like any other value.
 func knownPlaceholder(body string) bool {
 	p := canonical(body)
+	purgeIfNeeded()
 	mu.RLock()
 	_, ok := values[p]
 	mu.RUnlock()
@@ -839,7 +842,10 @@ var (
 	kinds  = map[string]bool{}   // the kinds of values, for wordTail
 	// used is when each placeholder was last made or met again, by
 	// clock: makeRoom lets the ones used longest ago go first
-	used    = map[string]uint64{}
+	used = map[string]uint64{}
+	// expires is when each placeholder's raw value is let go by the TTL
+	// sweep, so idle data is not kept in memory (see ttl.go)
+	expires map[string]time.Time
 	clock   uint64
 	keyOf   []byte
 	keyPath string // guarded by mu, as keyOf is
@@ -905,6 +911,7 @@ func tag(kind, v string) string {
 
 func placeholder(kind, v string) string {
 	p := tag(kind, v)
+	purgeIfNeeded()
 	mu.Lock()
 	if _, ok := values[p]; !ok {
 		makeRoom()
@@ -917,10 +924,13 @@ func placeholder(kind, v string) string {
 	return p
 }
 
-// touch says p was used now; called with mu held.
+// touch says p was used now and pushes its TTL out; called with mu held.
 func touch(p string) {
 	clock++
 	used[p] = clock
+	if _, ok := values[p]; ok {
+		markExpiry(p)
+	}
 }
 
 // makeRoom lets the half of values used longest ago go when they are
@@ -941,6 +951,7 @@ func makeRoom() {
 		delete(values, p)
 		delete(shapes, p)
 		delete(used, p)
+		delete(expires, p)
 	}
 	reindexKnown()
 }
@@ -997,6 +1008,7 @@ type Hit struct {
 // Value is the value behind placeholder p, while this run of the proxy
 // remembers it.
 func Value(p string) (string, bool) {
+	purgeIfNeeded()
 	mu.RLock()
 	defer mu.RUnlock()
 	v, ok := values[p]
@@ -1203,6 +1215,7 @@ func wholeWord(s string, a, b int) bool {
 
 // Mask swaps what o covers in s for placeholders, and says how many.
 func Mask(s string, o Options) (string, int) {
+	purgeIfNeeded()
 	o.sent = true
 	return mask(s, withModel(o, []string{s}), o.put(), false)
 }
@@ -1212,6 +1225,7 @@ func Mask(s string, o Options) (string, int) {
 // user name its made-up name, an IP address its public-ip- name), which
 // isn't kept for Restore or as a value seen before (known.go).
 func Preview(s string, o Options) string {
+	purgeIfNeeded()
 	put := tag
 	if o.Shape {
 		put = func(kind, v string) string {
@@ -2278,6 +2292,7 @@ func Restore(s string, escaped bool) string { return restore(s, escaped, nil, ni
 // placeholder it put a value back for, and in unresolved each placeholder
 // it no longer has a value for.
 func restore(s string, escaped bool, put map[string]int, unresolved *int) string {
+	purgeIfNeeded()
 	mu.RLock()
 	defer mu.RUnlock()
 	if unresolved != nil {

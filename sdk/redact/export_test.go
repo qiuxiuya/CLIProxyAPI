@@ -1,5 +1,15 @@
 package redact
 
+import "time"
+
+// ExpireValuesForTest advances the TTL sweep by d, for tests in the external
+// redact_test package that need to exercise expiry without waiting.
+func ExpireValuesForTest(d time.Duration) {
+	mu.Lock()
+	purgeExpiredLocked(valueNow().Add(d))
+	mu.Unlock()
+}
+
 // ModelKinds is modelKinds, for the evaluation in package redact_test,
 // which reads the real model through internal/pii (eval_test.go).
 var ModelKinds = modelKinds
@@ -12,6 +22,8 @@ func Forget() {
 	values = map[string]string{}
 	used = map[string]uint64{}
 	shapes = map[string]string{}
+	expires = map[string]time.Time{}
+	nextExpiry.Store(0)
 	scores = map[string]float64{}
 	reindexKnown()
 	mu.Unlock()
