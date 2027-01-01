@@ -15,14 +15,14 @@ func TestReadPathPlainNumber(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadPath: %v", err)
 	}
-	if len(parts) != 1 || parts[0].Text != "12.5" {
+	if len(parts) != 1 || parts[0].Text != "12.50" {
 		t.Fatalf("parts = %+v", parts)
 	}
 }
 
 func TestReadPathCurrencyAndPercent(t *testing.T) {
 	body := []byte(`{"data":{"used":0.25,"cap":70,"total_available":"5.5"}}`)
-	if parts, err := ReadPath(body, "$data.total_available"); err != nil || parts[0].Text != "$5.5" {
+	if parts, err := ReadPath(body, "$data.total_available"); err != nil || parts[0].Text != "$5.50" {
 		t.Fatalf("currency parts = %+v err=%v", parts, err)
 	}
 	parts, err := ReadPath(body, "data.used %")
@@ -40,14 +40,14 @@ func TestReadPathArithmetic(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadPath: %v", err)
 	}
-	if parts[0].Text != "$0.002" {
+	if parts[0].Text != "$0.00" {
 		t.Fatalf("division part = %+v", parts[0])
 	}
 	parts, err = ReadPath(body, "(data.total_available - data.used) / 100")
 	if err != nil {
 		t.Fatalf("ReadPath: %v", err)
 	}
-	if parts[0].Text != "7.5" {
+	if parts[0].Text != "7.50" {
 		t.Fatalf("arithmetic part = %+v", parts[0])
 	}
 }
@@ -65,7 +65,7 @@ func TestReadPathMultipleParts(t *testing.T) {
 		t.Fatalf("labels = %+v", parts)
 	}
 	joined := JoinParts(parts)
-	if !strings.Contains(joined, "5h 0%") || !strings.Contains(joined, "week 3%") || !strings.Contains(joined, "$70") {
+	if !strings.Contains(joined, "5h 0%") || !strings.Contains(joined, "week 3%") || !strings.Contains(joined, "$70.00") {
 		t.Fatalf("joined = %q", joined)
 	}
 }
@@ -84,7 +84,7 @@ func TestReadPathMissingPartReportsDash(t *testing.T) {
 func TestReadPathArrayIndex(t *testing.T) {
 	body := []byte(`{"balance_infos":[{"total_balance":"9.5"},{"total_balance":"1.0"}]}`)
 	parts, err := ReadPath(body, "balance_infos[1].total_balance")
-	if err != nil || parts[0].Text != "1" {
+	if err != nil || parts[0].Text != "1.00" {
 		t.Fatalf("array index part = %+v err=%v", parts, err)
 	}
 }
@@ -161,7 +161,7 @@ func TestGetWithConfiguredBalance(t *testing.T) {
 	if !result.OK() {
 		t.Fatalf("get failed: %+v", result)
 	}
-	if result.Text != "42.5" || result.Source != "configured" {
+	if result.Text != "42.50" || result.Source != "configured" {
 		t.Fatalf("result = %+v", result)
 	}
 }
@@ -184,7 +184,7 @@ func TestGetAutoProbeFindsRelay(t *testing.T) {
 	if result.Source != "probe" {
 		t.Fatalf("source = %q", result.Source)
 	}
-	if result.Text != "$5" {
+	if result.Text != "$5.00" {
 		t.Fatalf("text = %q, want $5", result.Text)
 	}
 }

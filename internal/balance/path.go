@@ -160,23 +160,19 @@ func readOne(body []byte, path string) (Part, error) {
 
 // amountPart formats a numeric amount, with its currency sign in front and
 // its share in percent when asked as one.
+// amountPart formats a numeric amount the way magpie does: two decimals for
+// money ("$5.00", "2500000.00"), and a percent with one decimal and no
+// trailing ".0" ("25%", "3.4%").
 func amountPart(sign string, v float64, percent bool) Part {
 	part := Part{}
 	if percent {
 		share := math.Max(0, math.Min(100, v*100))
 		part.Percent = &share
-		part.Text = formatFloat(v*100) + "%"
+		part.Text = sign + strings.TrimSuffix(strconv.FormatFloat(v*100, 'f', 1, 64), ".0") + "%"
 		return part
 	}
-	part.Text = sign + formatFloat(v)
+	part.Text = sign + strconv.FormatFloat(v, 'f', 2, 64)
 	return part
-}
-
-func formatFloat(v float64) string {
-	if v == math.Trunc(v) && math.Abs(v) < 1e15 {
-		return strconv.FormatInt(int64(v), 10)
-	}
-	return strconv.FormatFloat(v, 'f', -1, 64)
 }
 
 // asNumber reads a JSON value as a float, accepting numeric strings.
