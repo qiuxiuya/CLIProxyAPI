@@ -157,9 +157,28 @@ jobs:
             gh release create "$RELEASE_TAG" --target "$GITHUB_SHA" --title "$RELEASE_TAG" --notes-file "$updated_notes_file"
           fi
 
+  build-web:
+    name: build management panel
+    needs: prepare-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build management panel
+        uses: ./.github/actions/build-management-panel
+        with:
+          version: ${{ needs.prepare-release.outputs.release_version }}
+      - name: Upload management panel
+        uses: actions/upload-artifact@v4
+        with:
+          name: management-panel
+          path: internal/managementasset/assets/management.html
+          if-no-files-found: error
+
   build-darwin-cross:
     name: build ${{ matrix.target }}
-    needs: prepare-release
+    needs:
+      - prepare-release
+      - build-web
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -189,6 +208,14 @@ jobs:
       - name: Fetch tags
         shell: bash
         run: git fetch --force --tags
+      - name: Download management panel
+        uses: actions/download-artifact@v4
+        with:
+          name: management-panel
+          path: dist-management-panel
+      - name: Embed management panel
+        shell: bash
+        run: cp -f "dist-management-panel/management.html" "internal/managementasset/assets/management.html"
       - uses: actions/cache@v4
         with:
           path: |
@@ -250,7 +277,9 @@ jobs:
 
   build-hosted:
     name: build ${{ matrix.target }}
-    needs: prepare-release
+    needs:
+      - prepare-release
+      - build-web
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -282,6 +311,14 @@ jobs:
       - name: Fetch tags
         shell: bash
         run: git fetch --force --tags
+      - name: Download management panel
+        uses: actions/download-artifact@v4
+        with:
+          name: management-panel
+          path: dist-management-panel
+      - name: Embed management panel
+        shell: bash
+        run: cp -f "dist-management-panel/management.html" "internal/managementasset/assets/management.html"
       - uses: actions/cache@v4
         with:
           path: |
@@ -383,7 +420,9 @@ jobs:
 
   build-linux-glibc:
     name: build linux-${{ matrix.goarch }} glibc
-    needs: prepare-release
+    needs:
+      - prepare-release
+      - build-web
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -413,6 +452,14 @@ jobs:
       - name: Fetch tags
         shell: bash
         run: git fetch --force --tags
+      - name: Download management panel
+        uses: actions/download-artifact@v4
+        with:
+          name: management-panel
+          path: dist-management-panel
+      - name: Embed management panel
+        shell: bash
+        run: cp -f "dist-management-panel/management.html" "internal/managementasset/assets/management.html"
       - name: Generate Build Metadata
         shell: bash
         run: |
@@ -523,7 +570,9 @@ jobs:
 
   build-linux-no-plugin:
     name: build linux-${{ matrix.goarch }} no-plugin
-    needs: prepare-release
+    needs:
+      - prepare-release
+      - build-web
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -549,6 +598,14 @@ jobs:
       - name: Fetch tags
         shell: bash
         run: git fetch --force --tags
+      - name: Download management panel
+        uses: actions/download-artifact@v4
+        with:
+          name: management-panel
+          path: dist-management-panel
+      - name: Embed management panel
+        shell: bash
+        run: cp -f "dist-management-panel/management.html" "internal/managementasset/assets/management.html"
       - uses: actions/cache@v4
         with:
           path: |
@@ -646,7 +703,9 @@ jobs:
 
   build-freebsd:
     name: build ${{ matrix.target }}
-    needs: prepare-release
+    needs:
+      - prepare-release
+      - build-web
     runs-on: ubuntu-latest
     env:
       TARGET: ${{ matrix.target }}
@@ -679,6 +738,14 @@ jobs:
         run: bash .github/scripts/refresh-model-catalogs.sh
       - name: Fetch tags
         run: git fetch --force --tags
+      - name: Download management panel
+        uses: actions/download-artifact@v4
+        with:
+          name: management-panel
+          path: dist-management-panel
+      - name: Embed management panel
+        shell: bash
+        run: cp -f "dist-management-panel/management.html" "internal/managementasset/assets/management.html"
       - uses: actions/cache@v4
         with:
           path: |

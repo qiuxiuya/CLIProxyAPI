@@ -1,0 +1,27 @@
+name: Build management panel
+description: Build the React management UI and embed it into internal/managementasset/assets/management.html
+
+inputs:
+  version:
+    description: Version string injected into the management UI build
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+        cache: npm
+        cache-dependency-path: web/package-lock.json
+    - name: Build management panel
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        npm --prefix web ci
+        npm --prefix web run build
+        cp -f web/dist/index.html internal/managementasset/assets/management.html

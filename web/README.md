@@ -28,3 +28,16 @@ cp dist/index.html ../internal/managementasset/assets/management.html
 
 The `vite-plugin-singlefile` plugin inlines all scripts and styles into a single
 `index.html`, which is what the Go server embeds and serves.
+
+## CI
+
+Release builds no longer rely on the manually committed
+`internal/managementasset/assets/management.html`. Each workflow run builds the
+panel with the composite action
+[`.github/actions/build-management-panel`](../.github/actions/build-management-panel/action.yml)
+(uploaded as the `management-panel` artifact), and every release job downloads
+that artifact and overwrites `internal/managementasset/assets/management.html`
+before `go build`, so all released binaries embed the same freshly built panel.
+
+`pr-test-build` also runs the action before compiling so embedded assets are
+always current during pull-request checks.
