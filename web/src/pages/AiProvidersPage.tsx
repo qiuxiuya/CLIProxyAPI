@@ -8,7 +8,6 @@ import {
   GeminiSection,
   OpenAISection,
   VertexSection,
-  ProviderNav,
   useProviderRecentRequests,
 } from '@/components/providers';
 import { AddMenuButton } from '@/components/ui/AddMenuButton';
@@ -631,8 +630,6 @@ export function AiProvidersPage() {
           </div>
         )}
       </div>
-
-      {activeFilter === 'all' && totalProviderCount > 0 && <ProviderNav />}
     </div>
   );
 }
