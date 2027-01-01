@@ -58,7 +58,8 @@ server:
 
   # Maximum allowed size (in bytes) for incoming HTTP request bodies.
   # Requests exceeding this limit are rejected with HTTP 413 Payload Too Large.
-  # Default is 0 (disabled / no limit).
+  # 0 (the default) applies the built-in 128 MiB fallback cap; a negative value
+  # disables the limit entirely and allows unbounded request bodies.
   max-request-body-bytes: 0
 
   # Negotiated compression of downstream HTTP responses (including SSE streams).

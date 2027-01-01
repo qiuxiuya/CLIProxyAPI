@@ -23,7 +23,8 @@ type SDKConfig struct {
 	CodexVideo bool `yaml:"codex-video,omitempty" json:"codex-video,omitempty"`
 
 	// MaxRequestBodyBytes limits the size (in bytes) of incoming HTTP request bodies.
-	// Values <= 0 disable the limit (default).
+	// Zero (the default) applies the built-in fallback cap; a negative value
+	// explicitly disables the limit.
 	MaxRequestBodyBytes int64 `yaml:"max-request-body-bytes" json:"max-request-body-bytes"`
 
 	// ResponseCompression controls negotiated compression of downstream HTTP responses.

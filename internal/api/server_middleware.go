@@ -64,12 +64,21 @@ const (
 	exampleAPIKeyManagementURL  = "/management.html?safe-mode=configure"
 )
 
+// defaultMaxRequestBodyBytes is the effective request body cap when the operator
+// leaves max-request-body-bytes unset (0). Without a finite default, a single
+// request could read an arbitrary body into memory and exhaust the host.
+// A negative configured value explicitly disables the cap.
+const defaultMaxRequestBodyBytes int64 = 128 << 20 // 128 MiB
+
 func (s *Server) maxRequestBodyBytes() int64 {
 	if s == nil {
-		return 0
+		return defaultMaxRequestBodyBytes
 	}
 	cfg := s.getConfig()
-	if cfg == nil || cfg.MaxRequestBodyBytes <= 0 {
+	if cfg == nil || cfg.MaxRequestBodyBytes == 0 {
+		return defaultMaxRequestBodyBytes
+	}
+	if cfg.MaxRequestBodyBytes < 0 {
 		return 0
 	}
 	return cfg.MaxRequestBodyBytes

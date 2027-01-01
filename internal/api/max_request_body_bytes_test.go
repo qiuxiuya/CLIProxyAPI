@@ -82,6 +82,23 @@ func TestMaxRequestBodyBytesConfigV8Validation(t *testing.T) {
 	}
 }
 
+func TestServerMaxRequestBodyBytesResolution(t *testing.T) {
+	defaultCfg := parseTestServerConfigYAML(t, "config-version: 8\naccess:\n  api-keys:\n    - test-key\n")
+	if got := newTestServerWithConfig(t, defaultCfg).maxRequestBodyBytes(); got != defaultMaxRequestBodyBytes {
+		t.Fatalf("unset limit resolves to %d, want the %d-byte fallback cap", got, defaultMaxRequestBodyBytes)
+	}
+
+	explicitCfg := parseTestServerConfigYAML(t, "config-version: 8\nserver:\n  max-request-body-bytes: 64\naccess:\n  api-keys:\n    - test-key\n")
+	if got := newTestServerWithConfig(t, explicitCfg).maxRequestBodyBytes(); got != 64 {
+		t.Fatalf("explicit limit resolves to %d, want 64", got)
+	}
+
+	disabledCfg := parseTestServerConfigYAML(t, "config-version: 8\nserver:\n  max-request-body-bytes: -1\naccess:\n  api-keys:\n    - test-key\n")
+	if got := newTestServerWithConfig(t, disabledCfg).maxRequestBodyBytes(); got != 0 {
+		t.Fatalf("negative limit resolves to %d, want 0 (disabled)", got)
+	}
+}
+
 func TestServerMaxRequestBodyBytesRejectsContentLengthAndChunkedBodies(t *testing.T) {
 	cfg := parseTestServerConfigYAML(t, `config-version: 8
 server:

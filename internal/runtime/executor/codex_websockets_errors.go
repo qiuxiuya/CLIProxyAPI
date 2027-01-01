@@ -2,7 +2,6 @@ package executor
 
 import (
 	"context"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -321,7 +320,7 @@ func websocketHandshakeBodyWithReadErr(resp *http.Response) ([]byte, error) {
 	if resp == nil || resp.Body == nil {
 		return nil, nil
 	}
-	body, errRead := io.ReadAll(resp.Body)
+	body, errRead := helps.ReadAllBounded(resp.Body, 0)
 	closeHTTPResponseBody(resp, "codex websockets executor: close handshake response body error")
 	if len(body) == 0 {
 		return nil, errRead

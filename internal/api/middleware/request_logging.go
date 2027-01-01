@@ -556,18 +556,67 @@ func captureRequestInfoBody(c *gin.Context, info *RequestInfo) error {
 	if c == nil || c.Request == nil || c.Request.Body == nil || info == nil {
 		return nil
 	}
-	bodyBytes, err := io.ReadAll(c.Request.Body)
-	if err != nil {
-		return err
-	}
-	c.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
 	// The decoded body is bounded even when no max-request-body-bytes is configured:
 	// a small zstd body can expand to gigabytes.
 	maxBytes := c.GetInt64("maxRequestBodyBytes")
 	if maxBytes <= 0 || maxBytes > maxDeferredErrorRequestBodyBytes {
 		maxBytes = maxDeferredErrorRequestBodyBytes
 	}
-	info.Body = decodeCapturedRequestBodyForLogWithLimit(bodyBytes, c.Request.Header.Get("Content-Encoding"), maxBytes)
+	// Cap the raw read as well: an unbounded io.ReadAll here would defeat the
+	// middleware body limit when the limit is either disabled or larger than the
+	// capture budget. Keep one extra byte to detect a truncated capture, then hand
+	// the full body back to downstream handlers by splicing the unread remainder.
+	originalBody := c.Request.Body
+	bodyBytes, err := io.ReadAll(io.LimitReader(originalBody, maxBytes+1))
+	if err != nil {
+		return err
+	}
+	truncated := int64(len(bodyBytes)) > maxBytes
+	captured := bodyBytes
+	if truncated {
+		// Clone the captured prefix: the truncation marker is appended to it, and
+		// bodyBytes still has to replay in full to downstream handlers.
+		captured = bytes.Clone(bodyBytes[:maxBytes])
+		c.Request.Body = &prefixThenRemainderReader{
+			prefix: bytes.NewReader(bodyBytes),
+			rest:   originalBody,
+		}
+	} else {
+		c.Request.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
+	}
+	info.Body = decodeCapturedRequestBodyForLogWithLimit(captured, c.Request.Header.Get("Content-Encoding"), maxBytes)
+	if truncated && len(info.Body) > 0 {
+		if !bytes.HasSuffix(info.Body, []byte("\n")) {
+			info.Body = append(info.Body, '\n')
+		}
+		info.Body = append(info.Body, "[REQUEST BODY TRUNCATED]"...)
+	}
+	return nil
+}
+
+// prefixThenRemainderReader replays an already-consumed prefix followed by the
+// rest of a request body so an oversized body can be captured with a bounded
+// memory footprint without truncating what downstream handlers receive.
+type prefixThenRemainderReader struct {
+	prefix io.Reader
+	rest   io.Reader
+}
+
+func (r *prefixThenRemainderReader) Read(p []byte) (int, error) {
+	n, err := r.prefix.Read(p)
+	if n > 0 {
+		return n, nil
+	}
+	if err == io.EOF {
+		return r.rest.Read(p)
+	}
+	return n, err
+}
+
+func (r *prefixThenRemainderReader) Close() error {
+	if closer, ok := r.rest.(io.Closer); ok {
+		return closer.Close()
+	}
 	return nil
 }
 
