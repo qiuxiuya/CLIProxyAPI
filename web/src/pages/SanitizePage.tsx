@@ -418,30 +418,6 @@ export function SanitizePage() {
           </div>
         ) : null}
 
-        {summary?.days?.length ? (
-          <div className={styles.daysBars}>
-            {summary.days.map((d, index) => {
-              const max = Math.max(1, ...summary.days.map((x) => x.n));
-              return (
-                <div
-                  key={d.day}
-                  className={
-                    index === summary.days.length - 1
-                      ? `${styles.dayBar} ${styles.dayBarToday}`
-                      : styles.dayBar
-                  }
-                  style={{ height: `${Math.max(4, (100 * d.n) / max)}%` }}
-                  title={t('sanitize.day_tip', {
-                    day: d.day,
-                    values: d.n,
-                    requests: d.requests
-                  })}
-                />
-              );
-            })}
-          </div>
-        ) : null}
-
         <div className={styles.toolbar}>
           <input
             className="input"
@@ -494,49 +470,101 @@ export function SanitizePage() {
                   </td>
                 </tr>
               ) : (
-                records.map((record) => (
-                  <tr
-                    key={String(record.key)}
-                    onClick={() => setSelectedRecord(record)}
-                    style={{ cursor: 'pointer' }}
-                  >
-                    <td>{new Date(record.t).toLocaleString()}</td>
-                    <td className={styles.mono}>{record.path ?? '—'}</td>
-                    <td className={styles.mono}>{record.model ?? '—'}</td>
-                    <td>{record.n}</td>
-                    <td>
-                      {(record.values ?? []).slice(0, 4).map((v, i) => (
-                        <span
-                          key={`${v.p}-${i}`}
-                          className={
-                            v.a === 'block'
-                              ? `${styles.chip} ${styles.chipBlock}`
-                              : v.a === 'warn'
-                                ? `${styles.chip} ${styles.chipWarn}`
-                                : styles.chip
-                          }
-                          title={`${v.k} · ${v.b}${v.h ? ` · ${v.h}…` : ''} · ${v.l}`}
-                        >
-                          {v.k}
-                        </span>
-                      ))}
-                      {(record.values ?? []).length > 4 ? (
-                        <span className={styles.mono}>+{(record.values ?? []).length - 4}</span>
-                      ) : null}
-                    </td>
-                    <td>
-                      {record.blocked ? (
-                        <span className={`${styles.badge} ${styles.chipBlock}`}>
-                          {t('sanitize.status_blocked')}
-                        </span>
-                      ) : (
-                        <span className={`${styles.badge} ${styles.badgeOk}`}>
-                          {t('sanitize.status_masked')}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                records.flatMap((record) => {
+                  const recordKey = String(record.key);
+                  const isSelected =
+                    selectedRecord !== null && String(selectedRecord.key) === recordKey;
+                  const rows = [
+                    <tr
+                      key={recordKey}
+                      onClick={() => {
+                        setSelectedRecord(record);
+                        setRevealed({});
+                      }}
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <td>{new Date(record.t).toLocaleString()}</td>
+                      <td className={styles.mono}>{record.path ?? '—'}</td>
+                      <td className={styles.mono}>{record.model ?? '—'}</td>
+                      <td>{record.n}</td>
+                      <td>
+                        {(record.values ?? []).slice(0, 4).map((v, i) => (
+                          <span
+                            key={`${v.p}-${i}`}
+                            className={
+                              v.a === 'block'
+                                ? `${styles.chip} ${styles.chipBlock}`
+                                : v.a === 'warn'
+                                  ? `${styles.chip} ${styles.chipWarn}`
+                                  : styles.chip
+                            }
+                            title={`${v.k} · ${v.b}${v.h ? ` · ${v.h}…` : ''} · ${v.l}`}
+                          >
+                            {v.k}
+                          </span>
+                        ))}
+                        {(record.values ?? []).length > 4 ? (
+                          <span className={styles.mono}>+{(record.values ?? []).length - 4}</span>
+                        ) : null}
+                      </td>
+                      <td>
+                        {record.blocked ? (
+                          <span className={`${styles.badge} ${styles.chipBlock}`}>
+                            {t('sanitize.status_blocked')}
+                          </span>
+                        ) : (
+                          <span className={`${styles.badge} ${styles.badgeOk}`}>
+                            {t('sanitize.status_masked')}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ];
+                  if (!isSelected) return rows;
+                  rows.push(
+                    <tr key={`${recordKey}-details`}>
+                      <td colSpan={6}>
+                        <div className={styles.recordDetails}>
+                          <div className={styles.toolbar}>
+                            <strong>{t('sanitize.record_detail_title')}</strong>
+                            <span className={styles.mono}>{record.requestId || '—'}</span>
+                            <span className={styles.spacer} />
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={() => setSelectedRecord(null)}
+                            >
+                              {t('common.close')}
+                            </Button>
+                          </div>
+                          {(record.values ?? []).map((v, i) => (
+                            <div key={`${v.p}-${i}`} className={styles.recordValueRow}>
+                              <span className={styles.chip}>{v.k}</span>
+                              <span className={styles.mono}>{v.b}</span>
+                              <span className={styles.detailValue}>{v.p}</span>
+                              <span className={styles.mono}>
+                                {v.n}×{v.h ? ` ${v.h}…` : ''} · {v.l}
+                              </span>
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => void handleReveal(v.p)}
+                              >
+                                {revealed[v.p] !== undefined
+                                  ? t('sanitize.hide_value')
+                                  : t('sanitize.reveal_value')}
+                              </Button>
+                              {revealed[v.p] !== undefined ? (
+                                <span className={styles.detailValue}>{revealed[v.p]}</span>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                  return rows;
+                })
               )}
             </tbody>
           </table>
@@ -557,34 +585,6 @@ export function SanitizePage() {
           </div>
         ) : null}
 
-        {selectedRecord ? (
-          <div className={styles.recordDetails}>
-            <div className={styles.toolbar}>
-              <strong>{t('sanitize.record_detail_title')}</strong>
-              <span className={styles.mono}>{selectedRecord.requestId || '—'}</span>
-              <span className={styles.spacer} />
-              <Button variant="secondary" size="sm" onClick={() => setSelectedRecord(null)}>
-                {t('common.close')}
-              </Button>
-            </div>
-            {(selectedRecord.values ?? []).map((v, i) => (
-              <div key={`${v.p}-${i}`} className={styles.recordValueRow}>
-                <span className={styles.chip}>{v.k}</span>
-                <span className={styles.mono}>{v.b}</span>
-                <span className={styles.detailValue}>{v.p}</span>
-                <span className={styles.mono}>
-                  {v.n}×{v.h ? ` ${v.h}…` : ''} · {v.l}
-                </span>
-                <Button variant="secondary" size="sm" onClick={() => void handleReveal(v.p)}>
-                  {revealed[v.p] !== undefined ? t('sanitize.hide_value') : t('sanitize.reveal_value')}
-                </Button>
-                {revealed[v.p] !== undefined ? (
-                  <span className={styles.detailValue}>{revealed[v.p]}</span>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        ) : null}
       </Card>
 
       <Card title={<span>{t('sanitize.preview_title')}</span>}>

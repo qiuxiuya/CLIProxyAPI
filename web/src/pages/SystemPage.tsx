@@ -92,7 +92,6 @@ export function SystemPage() {
   const [requestLogDraft, setRequestLogDraft] = useState(false);
   const [requestLogTouched, setRequestLogTouched] = useState(false);
   const [requestLogSaving, setRequestLogSaving] = useState(false);
-  const [checkingAppVersion, setCheckingAppVersion] = useState(false);
   const [checkingVersion, setCheckingVersion] = useState(false);
 
   const apiKeysCache = useRef<string[]>([]);
@@ -108,7 +107,6 @@ export function SystemPage() {
   const requestLogDirty = requestLogDraft !== requestLogEnabled;
   const canEditRequestLog = auth.connectionStatus === 'connected' && Boolean(config);
 
-  const appVersion = __APP_VERSION__ || t('system_info.version_unknown');
   const apiVersion = auth.serverVersion || t('system_info.version_unknown');
   const buildTime = auth.serverBuildDate
     ? new Date(auth.serverBuildDate).toLocaleString(i18n.language)
@@ -283,41 +281,6 @@ export function SystemPage() {
     }
   };
 
-  const handleAppVersionCheck = useCallback(async () => {
-    setCheckingAppVersion(true);
-    try {
-      const data = await versionApi.checkManagerLatest();
-      const latestRaw = data?.tag_name ?? data?.name ?? data?.latest_version ?? data?.latest ?? '';
-      const latest = typeof latestRaw === 'string' ? latestRaw : String(latestRaw ?? '');
-      const comparison = compareVersions(latest, __APP_VERSION__);
-
-      if (!latest) {
-        showNotification(t('system_info.manager_version_check_error'), 'error');
-        return;
-      }
-
-      if (comparison === null) {
-        showNotification(t('system_info.manager_version_current_missing'), 'warning');
-        return;
-      }
-
-      if (comparison > 0) {
-        showNotification(
-          t('system_info.manager_version_update_available', { version: latest }),
-          'warning'
-        );
-      } else {
-        showNotification(t('system_info.manager_version_is_latest'), 'success');
-      }
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
-      const suffix = message ? `: ${message}` : '';
-      showNotification(`${t('system_info.manager_version_check_error')}${suffix}`, 'error');
-    } finally {
-      setCheckingAppVersion(false);
-    }
-  }, [showNotification, t]);
-
   const handleVersionCheck = useCallback(async () => {
     setCheckingVersion(true);
     try {
@@ -400,7 +363,7 @@ export function SystemPage() {
               }}
             >
               <div className={styles.tileHeader}>
-                <div className={styles.tileLabel}>{t('footer.version')}</div>
+                <div className={styles.tileLabel}>{t('footer.api_version')}</div>
                 <Button
                   type="button"
                   variant="ghost"
@@ -408,28 +371,9 @@ export function SystemPage() {
                   className={styles.tileAction}
                   onClick={(event) => {
                     event.stopPropagation();
-                    void handleAppVersionCheck();
+                    void handleVersionCheck();
                   }}
                   onKeyDown={(event) => event.stopPropagation()}
-                  loading={checkingAppVersion}
-                  title={t('system_info.version_check_button')}
-                  aria-label={t('system_info.version_check_button')}
-                >
-                  {t('system_info.version_check_button')}
-                </Button>
-              </div>
-              <div className={styles.tileValue}>{appVersion}</div>
-            </div>
-
-            <div className={styles.infoTile}>
-              <div className={styles.tileHeader}>
-                <div className={styles.tileLabel}>{t('footer.api_version')}</div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className={styles.tileAction}
-                  onClick={() => void handleVersionCheck()}
                   loading={checkingVersion}
                   title={t('system_info.version_check_button')}
                   aria-label={t('system_info.version_check_button')}
@@ -443,12 +387,6 @@ export function SystemPage() {
             <div className={styles.infoTile}>
               <div className={styles.tileLabel}>{t('footer.build_date')}</div>
               <div className={styles.tileValue}>{buildTime}</div>
-            </div>
-
-            <div className={styles.infoTile}>
-              <div className={styles.tileLabel}>{t('connection.status')}</div>
-              <div className={styles.tileValue}>{t(`common.${auth.connectionStatus}_status`)}</div>
-              <div className={styles.tileSub}>{auth.apiBase || '-'}</div>
             </div>
           </div>
         </Card>

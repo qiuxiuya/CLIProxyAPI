@@ -172,27 +172,6 @@
   margin-top: 2px;
 }
 
-.daysBars {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 60px;
-  margin-bottom: 16px;
-}
-
-.dayBar {
-  flex: 1;
-  min-width: 3px;
-  background: var(--text-secondary, #999);
-  border-radius: 2px 2px 0 0;
-  opacity: 0.55;
-}
-
-.dayBarToday {
-  background: #2563eb;
-  opacity: 1;
-}
-
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -271,10 +250,7 @@
 }
 
 .recordDetails {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
+  padding: 4px 0;
   font-size: 12px;
 }
 

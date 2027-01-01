@@ -20,26 +20,37 @@ export interface RequestMonitoringAvailability {
   reason: RequestMonitoringUnavailableReason | '';
 }
 
+// Keep the last resolved availability so the sidebar does not wait for the
+// detection requests on every mount.
+let cachedAvailability: RequestMonitoringAvailability | null = null;
+
 export function useRequestMonitoringAvailability(): RequestMonitoringAvailability {
   const apiBase = useAuthStore((state) => state.apiBase);
   const managementKey = useAuthStore((state) => state.managementKey);
   const usageServiceEnabled = useUsageServiceStore((state) => state.enabled);
   const usageServiceBase = useUsageServiceStore((state) => state.serviceBase);
   const usageServiceRevision = useUsageServiceStore((state) => state.revision);
-  const [state, setState] = useState<RequestMonitoringAvailability>({
-    checking: true,
-    available: false,
-    serviceBase: '',
-    reason: 'checking',
+  const [state, setState] = useState<RequestMonitoringAvailability>(() => {
+    if (cachedAvailability) {
+      return { ...cachedAvailability, checking: true };
+    }
+    return {
+      checking: true,
+      available: false,
+      serviceBase: '',
+      reason: 'checking',
+    };
   });
 
   const candidates = useMemo(() => {
     return Array.from(
       new Set(
         [
-          usageServiceEnabled && usageServiceBase ? usageServiceBase : '',
+          // Prefer the current server so the embedded usage service is detected
+          // without waiting on a stale external Usage Service base.
           apiBase,
           detectApiBaseFromLocation(),
+          usageServiceEnabled && usageServiceBase ? usageServiceBase : '',
         ]
           .map((value) => normalizeUsageServiceBase(value || ''))
           .filter(Boolean)
@@ -61,7 +72,13 @@ export function useRequestMonitoringAvailability(): RequestMonitoringAvailabilit
         return;
       }
 
-      setState((current) => ({ ...current, checking: true, reason: 'checking' }));
+      // Keep a previously detected service visible while re-checking so config
+      // syncs do not make the monitoring navigation item flicker in and out.
+      setState((current) => ({
+        ...current,
+        checking: true,
+        reason: current.available ? current.reason : 'checking',
+      }));
       const hasConfiguredUsageService = Boolean(usageServiceEnabled && usageServiceBase);
 
       for (const candidate of candidates) {
@@ -108,6 +125,12 @@ export function useRequestMonitoringAvailability(): RequestMonitoringAvailabilit
       cancelled = true;
     };
   }, [candidates, managementKey, usageServiceBase, usageServiceEnabled, usageServiceRevision]);
+
+  useEffect(() => {
+    if (!state.checking) {
+      cachedAvailability = state;
+    }
+  }, [state]);
 
   return state;
 }
