@@ -9,6 +9,19 @@ import (
 	"testing"
 )
 
+// enableLocalProbe lets tests probe loopback relays, which production skips,
+// and clears the probe cache between cases.
+func enableLocalProbe(t *testing.T) {
+	t.Helper()
+	was := probeLocal
+	probeLocal = true
+	clearProbeCache()
+	t.Cleanup(func() {
+		probeLocal = was
+		clearProbeCache()
+	})
+}
+
 func TestReadPathPlainNumber(t *testing.T) {
 	body := []byte(`{"data":{"balance":12.5}}`)
 	parts, err := ReadPath(body, "data.balance")
@@ -118,6 +131,7 @@ func TestNewAPIKeyPathDefault(t *testing.T) {
 }
 
 func TestProbeFindsNewAPIKeyUsage(t *testing.T) {
+	enableLocalProbe(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/usage/token" && r.Header.Get("Authorization") == "Bearer sk-test" {
 			_, _ = w.Write([]byte(`{"success":true,"data":{"total_available":1500000}}`))
@@ -167,6 +181,7 @@ func TestGetWithConfiguredBalance(t *testing.T) {
 }
 
 func TestGetAutoProbeFindsRelay(t *testing.T) {
+	enableLocalProbe(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/usage/token" {
 			_, _ = w.Write([]byte(`{"success":true,"data":{"total_available":2500000}}`))

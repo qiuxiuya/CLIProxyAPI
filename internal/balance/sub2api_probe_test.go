@@ -11,6 +11,7 @@ import (
 // remaining/balance in USD. The probe must find it for a provider with no
 // explicit Balance URL.
 func TestProbeFindsSub2APIKeyUsage(t *testing.T) {
+	enableLocalProbe(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == sub2APIKeyUsage && r.Header.Get("Authorization") == "Bearer sk-test" {
 			_, _ = w.Write([]byte(`{"mode":"unrestricted","isValid":true,"planName":"wallet","remaining":299.72,"balance":299.72,"unit":"USD"}`))
@@ -34,6 +35,7 @@ func TestProbeFindsSub2APIKeyUsage(t *testing.T) {
 }
 
 func TestGetWithSub2APIProbeReturnsBalance(t *testing.T) {
+	enableLocalProbe(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == sub2APIKeyUsage {
 			_, _ = w.Write([]byte(`{"remaining":12.5,"balance":12.5,"unit":"USD"}`))
@@ -56,6 +58,7 @@ func TestGetWithSub2APIProbeReturnsBalance(t *testing.T) {
 // sub2api's probe is tried before new-api's, so a relay serving only
 // /api/usage/token still resolves.
 func TestProbeFallsBackToNewAPI(t *testing.T) {
+	enableLocalProbe(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == newAPIKeyUsage {
 			_, _ = w.Write([]byte(`{"success":true,"data":{"total_available":1500000}}`))

@@ -102,6 +102,20 @@ func sourceFor(req Request) (Source, bool) {
 	return Source{}, false
 }
 
+// knownVendorSource reports whether the request's base URL host maps to a
+// known vendor balance endpoint (rather than needing an explicit Balance URL
+// or a probe).
+func knownVendorSource(req Request) (Source, bool) {
+	if strings.TrimSpace(req.BalanceURL) != "" || strings.TrimSpace(req.BaseURL) == "" {
+		return Source{}, false
+	}
+	src, ok := sourceFor(req)
+	if !ok {
+		return Source{}, false
+	}
+	return src, src.KnownVendor
+}
+
 // defaultFieldForURL picks the path that reads an amount from a well-known
 // balance endpoint the user named without an explicit Balance Path.
 func defaultFieldForURL(raw string) string {

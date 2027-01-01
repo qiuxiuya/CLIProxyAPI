@@ -52,6 +52,10 @@ type ProbeResult struct {
 // amount, returning the endpoint and field that worked, or an error. It is
 // used for custom providers with no explicit Balance URL, and is bounded by
 // the caller's context.
+//
+// A hit is remembered for 24h, a miss for 6h, and an unreachable relay for
+// 5min, so a provider whose balance can't be probed isn't retried on every
+// poll.
 func ProbeBalance(ctx context.Context, baseURL, key string, headers map[string]string, client *Client) ProbeResult {
 	origins := probeOrigins(baseURL)
 	if len(origins) == 0 {
@@ -61,12 +65,28 @@ func ProbeBalance(ctx context.Context, baseURL, key string, headers map[string]s
 		client = DefaultClient()
 	}
 
+	cacheKey := probeCacheKey(origins, key)
+	if cached, ok := lookupProbeCache(cacheKey); ok {
+		if cached.url == "" {
+			return ProbeResult{Error: "no relay balance endpoint answered a balance"}
+		}
+		field := defaultFieldForURL(cached.url)
+		if field == "" {
+			field = newAPIKeyPath
+		}
+		return ProbeResult{Found: true, URL: cached.url, Field: field}
+	}
+
 	var lastErr string
 	var lastStatus int
+	reached := false
 	for _, origin := range origins {
 		for _, path := range balanceProbes {
 			candidate := origin + path
-			body, status, err := client.get(ctx, candidate, key, headers, nil)
+			body, status, err := client.ask(ctx, candidate, key, headers, httpMethodGet, "")
+			if status != 0 {
+				reached = true
+			}
 			if err != nil {
 				lastErr = err.Error()
 				lastStatus = status
@@ -81,13 +101,51 @@ func ProbeBalance(ctx context.Context, baseURL, key string, headers map[string]s
 				lastStatus = status
 				continue
 			}
+			storeProbeCache(cacheKey, candidate, probeHit)
 			return ProbeResult{Found: true, URL: candidate, Field: field, Status: status}
 		}
 	}
+	if ctx.Err() != nil {
+		return ProbeResult{Error: "probe cancelled", Status: lastStatus}
+	}
+	wait := probeMiss
+	if !reached {
+		wait = probeDown
+	}
+	storeProbeCache(cacheKey, "", wait)
 	if lastErr == "" {
 		lastErr = "no relay balance endpoint responded"
 	}
 	return ProbeResult{Error: lastErr, Status: lastStatus}
+}
+
+// noProbeHosts are relays whose keys are told their balance some other way or
+// not at all, so a blind probe would only waste a request.
+var noProbeHosts = []string{"opencode.ai", "api.cline.bot", "api.synthetic.new"}
+
+// probeLocal lets tests point a probe at a loopback relay, which production
+// never asks.
+var probeLocal bool
+
+// notProbed reports a host never asked a relay's balance query: this computer,
+// a known vendor's host, or one listed in noProbeHosts.
+func notProbed(host string) bool {
+	host = strings.ToLower(strings.TrimSpace(host))
+	if host == "" {
+		return true
+	}
+	if !probeLocal && (host == "localhost" || strings.HasSuffix(host, ".localhost") || host == "::1" || strings.HasPrefix(host, "127.")) {
+		return true
+	}
+	for _, blocked := range noProbeHosts {
+		if host == blocked || strings.HasSuffix(host, "."+blocked) {
+			return true
+		}
+	}
+	if _, ok := knownVendorSource(Request{BaseURL: "https://" + host}); ok {
+		return true
+	}
+	return false
 }
 
 // probeOrigins derives the origin URLs (scheme + host) a provider's base URL
@@ -96,6 +154,9 @@ func ProbeBalance(ctx context.Context, baseURL, key string, headers map[string]s
 func probeOrigins(raw string) []string {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return nil
+	}
+	if notProbed(parsed.Hostname()) {
 		return nil
 	}
 	seen := make(map[string]struct{})
@@ -123,6 +184,9 @@ func probeOrigins(raw string) []string {
 // ResolveSource decides how a request's balance is read: an explicit Balance
 // URL, a known vendor host, or (when probe is true) an automatic relay probe.
 func ResolveSource(ctx context.Context, req Request, client *Client, probe bool) (Source, bool, error) {
+	// An account query left without its token asks the same panel's key
+	// query instead, so resolution sees the effective URL.
+	req = keyQueryOf(req)
 	if src, ok := sourceFor(req); ok {
 		return src, false, nil
 	}
