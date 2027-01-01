@@ -18,12 +18,15 @@ const (
 	newAPIQuotaPath = "$data.quota / 500000"
 	newAPIKeyPath   = "$data.total_available / 500000"
 	sub2APIProfile  = "/api/v1/user/profile"
+	// sub2APIKeyUsage is a sub2api panel's usage query for a key, answering
+	// what is left on it (remaining/balance, USD) without a login. It lives
+	// under the gateway's /v1 group (backend/internal/server/routes/gateway.go).
+	sub2APIKeyUsage = "/v1/usage"
 )
 
 // balanceProbes are the relay endpoints asked when a provider has no Balance
-// URL of its own. A relay that answers one of them with a readable amount is
-// remembered, so the next read skips the search for its probe window.
-var balanceProbes = []string{newAPIKeyUsage}
+// URL of its own: sub2api's key usage query first, then new-api's.
+var balanceProbes = []string{sub2APIKeyUsage, newAPIKeyUsage}
 
 const (
 	probeHit  = 24 * time.Hour
@@ -132,6 +135,14 @@ func ResolveSource(ctx context.Context, req Request, client *Client, probe bool)
 			return Source{}, false, fmt.Errorf("balance probe: %s", result.Error)
 		}
 		return Source{}, false, errors.New("balance probe found no endpoint")
+	}
+	// Re-resolve through sourceFor with the found URL so a well-known reply
+	// shape (sub2api's unit-bearing usage reply) gets its dedicated reader
+	// instead of the bare default field.
+	probed := req
+	probed.BalanceURL = result.URL
+	if src, ok := sourceFor(probed); ok {
+		return src, true, nil
 	}
 	return Source{
 		URL:    result.URL,

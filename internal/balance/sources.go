@@ -45,15 +45,24 @@ type Request struct {
 func sourceFor(req Request) (Source, bool) {
 	if strings.TrimSpace(req.BalanceURL) != "" {
 		path := strings.TrimSpace(req.BalancePath)
-		if path == "" {
-			path = defaultFieldForURL(req.BalanceURL)
-		}
-		return Source{
+		src := Source{
 			URL:    strings.TrimSpace(req.BalanceURL),
 			Method: normalizeMethod(req.BalanceMethod),
 			Token:  strings.TrimSpace(req.BalanceToken),
-			Field:  path,
-		}, true
+		}
+		// sub2api's key usage reply needs its unit read for the currency sign,
+		// so a provider naming that URL without a field of its own is read by
+		// the dedicated reader rather than a bare "$remaining" path.
+		if path == "" && urlPath(src.URL) == sub2APIKeyUsage {
+			src.Read = readSub2APIUsage
+			src.KnownVendor = true
+			return src, true
+		}
+		if path == "" {
+			path = defaultFieldForURL(src.URL)
+		}
+		src.Field = path
+		return src, true
 	}
 
 	host := hostOf(req.BaseURL)
@@ -102,9 +111,9 @@ func defaultFieldForURL(raw string) string {
 		return newAPIKeyPath
 	case "/api/user/self":
 		return newAPIQuotaPath
-	case "/api/v1/user/profile":
+	case sub2APIProfile:
 		return "$data.balance"
-	case "/api/v1/usage":
+	case sub2APIKeyUsage:
 		return "$remaining"
 	case "/dashboard/billing/credit_grants":
 		return "$total_available"
@@ -208,6 +217,42 @@ func readMoonshot(sign string) func([]byte) (string, error) {
 		}
 		return money(sign, v), nil
 	}
+}
+
+// readSub2APIUsage reads a sub2api key usage reply:
+//
+//	{"mode":"unrestricted","remaining":299.72449908,"balance":299.72449908,"unit":"USD"}
+//
+// remaining is what the key can spend (its own quota, or its wallet/plan);
+// balance is the account's wallet. A quota_limited key carries quota.remaining
+// instead and may have no remaining at all.
+func readSub2APIUsage(body []byte) (string, error) {
+	var r struct {
+		Remaining any    `json:"remaining"`
+		Balance   any    `json:"balance"`
+		Unit      string `json:"unit"`
+		Quota     *struct {
+			Remaining any `json:"remaining"`
+		} `json:"quota"`
+	}
+	if err := json.Unmarshal(body, &r); err != nil {
+		return "", err
+	}
+	sign := currencySign(r.Unit)
+	if sign == "" {
+		sign = "$"
+	}
+	for _, candidate := range []any{r.Remaining, r.Balance} {
+		if v, ok := asNumber(candidate); ok {
+			return money(sign, v), nil
+		}
+	}
+	if r.Quota != nil {
+		if v, ok := asNumber(r.Quota.Remaining); ok {
+			return money(sign, v), nil
+		}
+	}
+	return "", errNoBalance
 }
 
 const openRouterCreditsURL = "https://openrouter.ai/api/v1/credits"
