@@ -120,6 +120,10 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
   sortMode = 'default'
 }: QuotaSectionProps<TState, TData>) {
   const { t } = useTranslation();
+  // Hide a whole quota section (and its "暂无 … 认证" empty state) when the
+  // user has no credential for this provider, so the page only shows the
+  // providers actually configured.
+  const hideWhenEmpty = config.hideWhenEmpty ?? true;
   const resolvedTheme: ResolvedTheme = useThemeStore((state) => state.resolvedTheme);
   const showNotification = useNotificationStore((state) => state.showNotification);
   const setQuota = useQuotaStore((state) => state[config.storeSetter]) as QuotaSetter<
@@ -307,6 +311,10 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
     [config, disabled, quota, setQuota, showNotification, t]
   );
 
+  if (hideWhenEmpty && filteredFiles.length === 0) {
+    return null;
+  }
+
   const titleNode = (
     <div className={styles.titleWrapper}>
       <span>{t(`${config.i18nPrefix}.title`)}</span>
@@ -370,10 +378,12 @@ export function QuotaSection<TState extends QuotaStatusState, TData>({
       }
     >
       {filteredFiles.length === 0 ? (
-        <EmptyState
-          title={t(`${config.i18nPrefix}.empty_title`)}
-          description={t(`${config.i18nPrefix}.empty_desc`)}
-        />
+        hideWhenEmpty ? null : (
+          <EmptyState
+            title={t(`${config.i18nPrefix}.empty_title`)}
+            description={t(`${config.i18nPrefix}.empty_desc`)}
+          />
+        )
       ) : displayFiles.length === 0 ? (
         <EmptyState
           title={t('quota_management.search_empty_title')}

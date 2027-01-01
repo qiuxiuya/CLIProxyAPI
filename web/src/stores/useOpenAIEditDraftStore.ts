@@ -35,6 +35,10 @@ export type OpenAIEditBaseline = {
   }>;
   models: Array<{ name: string; alias: string }>;
   testModel: string;
+  balanceUrl: string;
+  balancePath: string;
+  balanceMethod: string;
+  balanceToken: string;
 };
 
 export type OpenAIEditDraft = {
@@ -76,6 +80,10 @@ const buildEmptyForm = (): OpenAIFormState => ({
   apiKeyEntries: [buildApiKeyEntry()],
   modelEntries: [{ name: '', alias: '' }],
   testModel: undefined,
+  balanceUrl: '',
+  balancePath: '',
+  balanceMethod: 'GET',
+  balanceToken: '',
 });
 
 const buildEmptyDraft = (): OpenAIEditDraft => ({

@@ -376,6 +376,10 @@ func (cfg *Config) SanitizeOpenAICompatibility() {
 		e.Prefix = normalizeModelPrefix(e.Prefix)
 		e.BaseURL = strings.TrimSpace(e.BaseURL)
 		e.Headers = NormalizeHeaders(e.Headers)
+		e.BalanceURL = strings.TrimSpace(e.BalanceURL)
+		e.BalancePath = strings.TrimSpace(e.BalancePath)
+		e.BalanceMethod = strings.ToUpper(strings.TrimSpace(e.BalanceMethod))
+		e.BalanceToken = strings.TrimSpace(e.BalanceToken)
 		for j := range e.APIKeyEntries {
 			e.APIKeyEntries[j].AccountID = strings.TrimSpace(e.APIKeyEntries[j].AccountID)
 		}

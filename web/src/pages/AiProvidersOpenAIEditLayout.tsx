@@ -56,6 +56,10 @@ const buildEmptyForm = (): OpenAIFormState => ({
   apiKeyEntries: [buildApiKeyEntry()],
   modelEntries: [{ name: '', alias: '' }],
   testModel: undefined,
+  balanceUrl: '',
+  balancePath: '',
+  balanceMethod: 'GET',
+  balanceToken: '',
 });
 
 const parseIndexParam = (value: string | undefined) => {
@@ -123,6 +127,10 @@ const buildOpenAIBaseline = (form: OpenAIFormState, testModel: string): OpenAIEd
   apiKeyEntries: normalizeApiKeyEntries(form.apiKeyEntries),
   models: normalizeModelEntries(form.modelEntries),
   testModel: String(testModel ?? '').trim(),
+  balanceUrl: String(form.balanceUrl ?? '').trim(),
+  balancePath: String(form.balancePath ?? '').trim(),
+  balanceMethod: String(form.balanceMethod ?? 'GET').trim().toUpperCase() || 'GET',
+  balanceToken: String(form.balanceToken ?? '').trim(),
 });
 
 const areNormalizedApiKeyEntriesEqual = (
@@ -323,6 +331,10 @@ export function AiProvidersOpenAIEditLayout() {
         apiKeyEntries: initialData.apiKeyEntries?.length
           ? initialData.apiKeyEntries
           : [buildApiKeyEntry()],
+        balanceUrl: initialData.balanceUrl ?? '',
+        balancePath: initialData.balancePath ?? '',
+        balanceMethod: initialData.balanceMethod ?? 'GET',
+        balanceToken: initialData.balanceToken ?? '',
       };
 
       const available = modelEntries.map((entry) => entry.name.trim()).filter(Boolean);
@@ -443,6 +455,10 @@ export function AiProvidersOpenAIEditLayout() {
       baseline.baseUrl !== form.baseUrl.trim() ||
       baseline.response !== Boolean(form.response) ||
       baseline.testModel !== normalizedTestModel ||
+      baseline.balanceUrl !== form.balanceUrl.trim() ||
+      baseline.balancePath !== form.balancePath.trim() ||
+      baseline.balanceMethod !== (form.balanceMethod.trim().toUpperCase() || 'GET') ||
+      baseline.balanceToken !== form.balanceToken.trim() ||
       isHeadersDirty ||
       isApiKeyEntriesDirty ||
       isModelsDirty);
@@ -502,6 +518,11 @@ export function AiProvidersOpenAIEditLayout() {
       if (form.priority !== undefined && Number.isFinite(form.priority)) {
         payload.priority = Math.trunc(form.priority);
       }
+      if (form.balanceUrl.trim()) payload.balanceUrl = form.balanceUrl.trim();
+      if (form.balancePath.trim()) payload.balancePath = form.balancePath.trim();
+      const balanceMethod = form.balanceMethod.trim().toUpperCase();
+      if (balanceMethod && balanceMethod !== 'GET') payload.balanceMethod = balanceMethod;
+      if (form.balanceToken.trim()) payload.balanceToken = form.balanceToken.trim();
       if (initialData?.disabled !== undefined) {
         payload.disabled = initialData.disabled;
       }

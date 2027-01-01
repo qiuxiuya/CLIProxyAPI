@@ -449,6 +449,10 @@ const serializeOpenAIProvider = (provider: OpenAIProviderConfig) => {
   if (models && models.length) payload.models = models;
   if (provider.priority !== undefined) payload.priority = provider.priority;
   if (provider.testModel) payload['test-model'] = provider.testModel;
+  if (provider.balanceUrl?.trim()) payload['balance-url'] = provider.balanceUrl.trim();
+  if (provider.balancePath?.trim()) payload['balance-path'] = provider.balancePath.trim();
+  if (provider.balanceMethod?.trim()) payload['balance-method'] = provider.balanceMethod.trim().toUpperCase();
+  if (provider.balanceToken?.trim()) payload['balance-token'] = provider.balanceToken.trim();
   return payload;
 };
 

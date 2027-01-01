@@ -20,6 +20,8 @@ import {
   KIMI_CONFIG,
   XAI_CONFIG
 } from '@/components/quota';
+import { ProviderBalanceSection } from '@/components/quota/ProviderBalanceSection';
+import { useProviderBalances } from '@/hooks/useProviderBalances';
 import type { QuotaSortMode } from '@/components/quota/quotaConfigs';
 import type { AuthFileItem } from '@/types';
 import styles from './QuotaPage.module.scss';
@@ -71,9 +73,11 @@ export function QuotaPage() {
     }
   }, [t]);
 
+  const { load: loadProviderBalances } = useProviderBalances();
+
   const handleHeaderRefresh = useCallback(async () => {
-    await Promise.all([loadConfig(), loadFiles()]);
-  }, [loadConfig, loadFiles]);
+    await Promise.all([loadConfig(), loadFiles(), loadProviderBalances(true)]);
+  }, [loadConfig, loadFiles, loadProviderBalances]);
 
   useHeaderRefresh(handleHeaderRefresh);
 
@@ -117,6 +121,7 @@ export function QuotaPage() {
         </div>
       </div>
 
+      <ProviderBalanceSection disabled={disableControls} />
       <QuotaSection
         config={CODEX_CONFIG}
         files={files}

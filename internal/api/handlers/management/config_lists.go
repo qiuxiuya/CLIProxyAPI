@@ -918,6 +918,10 @@ func (h *Handler) PatchOpenAICompat(c *gin.Context) {
 		Response              *bool                               `json:"response"`
 		RequestRetry          *int                                `json:"request-retry"`
 		RequestScopedErrors   *[]config.RequestScopedErrorRule    `json:"request-scoped-errors"`
+		BalanceURL            *string                             `json:"balance-url"`
+		BalancePath           *string                             `json:"balance-path"`
+		BalanceMethod         *string                             `json:"balance-method"`
+		BalanceToken          *string                             `json:"balance-token"`
 	}
 	var body struct {
 		Name  *string            `json:"name"`
@@ -1001,6 +1005,18 @@ func (h *Handler) PatchOpenAICompat(c *gin.Context) {
 	}
 	if body.Value.RequestScopedErrors != nil {
 		entry.RequestScopedErrors = append([]config.RequestScopedErrorRule(nil), *body.Value.RequestScopedErrors...)
+	}
+	if body.Value.BalanceURL != nil {
+		entry.BalanceURL = strings.TrimSpace(*body.Value.BalanceURL)
+	}
+	if body.Value.BalancePath != nil {
+		entry.BalancePath = strings.TrimSpace(*body.Value.BalancePath)
+	}
+	if body.Value.BalanceMethod != nil {
+		entry.BalanceMethod = strings.ToUpper(strings.TrimSpace(*body.Value.BalanceMethod))
+	}
+	if body.Value.BalanceToken != nil {
+		entry.BalanceToken = strings.TrimSpace(*body.Value.BalanceToken)
 	}
 	normalizeOpenAICompatibilityEntry(&entry)
 	h.cfg.OpenAICompatibility[targetIndex] = entry

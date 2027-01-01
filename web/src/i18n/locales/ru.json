@@ -503,7 +503,24 @@
     "model_search_placeholder": "Фильтр по моделям...",
     "model_search_clear": "Очистить",
     "model_select_all": "Выбрать все",
-    "model_filter_empty": "Нет моделей для фильтра"
+    "model_filter_empty": "Нет моделей для фильтра",
+    "openai_balance_section": "Запрос баланса",
+    "openai_balance_url_label": "URL баланса",
+    "openai_balance_url_placeholder": "https://relay.example/api/usage/token",
+    "openai_balance_url_hint": "Оставьте пустым — бэкенд автоматически определит эндпоинт баланса вендора или релея.",
+    "openai_balance_path_label": "Поле баланса",
+    "openai_balance_path_placeholder": "data.total_available / 500000",
+    "openai_balance_path_hint": "Поддерживаются выражения, например data.total_available / 500000, и несколько значений с метками через «;».",
+    "openai_balance_method_label": "Метод запроса",
+    "openai_balance_method_hint": "HTTP-метод для URL баланса. По умолчанию GET.",
+    "openai_balance_token_label": "Токен аккаунта",
+    "openai_balance_token_placeholder": "new-api /api/user/self или токен входа sub2api",
+    "openai_balance_token_hint": "Используется для запроса баланса аккаунта; если пусто — используется API-ключ провайдера.",
+    "openai_balance_check_action": "Проверить баланс",
+    "openai_balance_checking": "Проверка баланса...",
+    "openai_balance_check_result": "Баланс: {{text}}",
+    "openai_balance_check_failed": "Ошибка проверки: {{message}}",
+    "openai_balance_check_requires_save": "Сначала сохраните провайдера, затем проверяйте баланс."
   },
   "auth_files": {
     "title": "Управление файлами авторизации",
@@ -2114,7 +2131,9 @@
   },
   "sidebar": {
     "toggle_expand": "Развернуть боковую панель",
-    "toggle_collapse": "Свернуть боковую панель"
+    "toggle_collapse": "Свернуть боковую панель",
+    "remaining_badge": "Остаток",
+    "remaining_tooltip": "Минимальный остаток"
   },
   "footer": {
     "api_version": "Версия CLI Proxy API",
@@ -2193,5 +2212,18 @@
     "preview_title": "Попробовать маскирование",
     "preview_placeholder": "Вставьте текст для предпросмотра маскирования",
     "preview_run": "Предпросмотр"
+  },
+  "provider_balance": {
+    "title": "Балансы провайдеров",
+    "balance": "Баланс",
+    "empty": "Нет данных о балансе",
+    "loading": "Чтение баланса...",
+    "load_failed": "Не удалось прочитать баланс: {{message}}",
+    "refresh_one": "Обновить баланс",
+    "refresh_all": "Обновить все балансы",
+    "refresh_failed": "Не удалось обновить баланс {{name}}: {{message}}",
+    "source_configured": "Из пользовательского URL баланса",
+    "source_known": "Из известного API вендора",
+    "source_probe": "Из автоопределённого эндпоинта баланса"
   }
 }

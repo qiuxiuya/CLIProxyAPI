@@ -505,7 +505,24 @@
     "model_search_placeholder": "Filter by models...",
     "model_search_clear": "Clear",
     "model_select_all": "Select All",
-    "model_filter_empty": "No models to filter"
+    "model_filter_empty": "No models to filter",
+    "openai_balance_section": "Balance Query",
+    "openai_balance_url_label": "Balance URL",
+    "openai_balance_url_placeholder": "https://relay.example/api/usage/token",
+    "openai_balance_url_hint": "Leave empty to let the backend auto-detect a known vendor or relay balance endpoint.",
+    "openai_balance_path_label": "Balance field",
+    "openai_balance_path_placeholder": "data.total_available / 500000",
+    "openai_balance_path_hint": "Supports arithmetic expressions like data.total_available / 500000, and multiple labeled values separated by “;”.",
+    "openai_balance_method_label": "Request method",
+    "openai_balance_method_hint": "HTTP method used for the balance URL. Defaults to GET.",
+    "openai_balance_token_label": "Account token",
+    "openai_balance_token_placeholder": "new-api /api/user/self or sub2api login token",
+    "openai_balance_token_hint": "Used for account-level balance queries; left empty, the provider API key is used.",
+    "openai_balance_check_action": "Check balance",
+    "openai_balance_checking": "Checking balance...",
+    "openai_balance_check_result": "Balance: {{text}}",
+    "openai_balance_check_failed": "Check failed: {{message}}",
+    "openai_balance_check_requires_save": "Save the provider first before checking the balance."
   },
   "auth_files": {
     "title": "Auth Files Management",
@@ -2119,7 +2136,9 @@
   },
   "sidebar": {
     "toggle_expand": "Expand sidebar",
-    "toggle_collapse": "Collapse sidebar"
+    "toggle_collapse": "Collapse sidebar",
+    "remaining_badge": "Remaining",
+    "remaining_tooltip": "Lowest remaining allowance"
   },
   "footer": {
     "api_version": "CLI Proxy API Version",
@@ -2198,5 +2217,18 @@
     "preview_title": "Try Masking",
     "preview_placeholder": "Paste text to preview how it will be masked",
     "preview_run": "Preview"
+  },
+  "provider_balance": {
+    "title": "Provider Balances",
+    "balance": "Balance",
+    "empty": "No balance data",
+    "loading": "Reading balance...",
+    "load_failed": "Balance read failed: {{message}}",
+    "refresh_one": "Refresh balance",
+    "refresh_all": "Refresh all balances",
+    "refresh_failed": "Failed to refresh {{name}} balance: {{message}}",
+    "source_configured": "From custom balance URL",
+    "source_known": "From known vendor balance API",
+    "source_probe": "From auto-detected balance endpoint"
   }
 }

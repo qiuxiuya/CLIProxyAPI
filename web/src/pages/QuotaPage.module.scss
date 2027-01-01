@@ -148,7 +148,8 @@
 .claudeGrid,
 .codexGrid,
 .geminiCliGrid,
-.kimiGrid {
+.kimiGrid,
+.providerBalanceGrid {
   display: grid;
   gap: $spacing-md;
   grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
@@ -156,6 +157,22 @@
   @include mobile {
     grid-template-columns: 1fr;
   }
+}
+
+.providerBalanceCard {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding: $spacing-md;
+  border: 1px solid color-mix(in srgb, var(--border-color) 82%, transparent);
+  border-radius: $radius-lg;
+  background: color-mix(in srgb, var(--bg-secondary) 55%, transparent);
+}
+
+.providerBalanceSource {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  text-align: right;
 }
 
 .antigravityControls,

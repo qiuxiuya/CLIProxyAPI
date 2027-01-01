@@ -503,7 +503,24 @@
     "model_search_placeholder": "依模型篩選...",
     "model_search_clear": "清除",
     "model_select_all": "全選",
-    "model_filter_empty": "暫無可篩選模型"
+    "model_filter_empty": "暫無可篩選模型",
+    "openai_balance_section": "餘額查詢",
+    "openai_balance_url_label": "餘額網址",
+    "openai_balance_url_placeholder": "https://relay.example/api/usage/token",
+    "openai_balance_url_hint": "留空時後端會自動偵測已知廠商或中繼的餘額介面。",
+    "openai_balance_path_label": "餘額欄位",
+    "openai_balance_path_placeholder": "data.total_available / 500000",
+    "openai_balance_path_hint": "支援算術運算式，如 data.total_available / 500000，可用「;」分隔多個帶標籤的數值。",
+    "openai_balance_method_label": "請求方法",
+    "openai_balance_method_hint": "餘額網址使用的 HTTP 方法，預設 GET。",
+    "openai_balance_token_label": "帳戶權杖",
+    "openai_balance_token_placeholder": "new-api /api/user/self 或 sub2api 的登入權杖",
+    "openai_balance_token_hint": "用於帳戶層級餘額查詢，留空則使用供應商的 API Key。",
+    "openai_balance_check_action": "檢查餘額",
+    "openai_balance_checking": "正在檢查餘額...",
+    "openai_balance_check_result": "餘額：{{text}}",
+    "openai_balance_check_failed": "檢查失敗：{{message}}",
+    "openai_balance_check_requires_save": "請先儲存供應商後再檢查餘額。"
   },
   "auth_files": {
     "title": "驗證檔案管理",
@@ -2143,7 +2160,9 @@
   },
   "sidebar": {
     "toggle_expand": "展開側邊欄",
-    "toggle_collapse": "收起側邊欄"
+    "toggle_collapse": "收起側邊欄",
+    "remaining_badge": "餘量",
+    "remaining_tooltip": "目前最低餘量"
   },
   "footer": {
     "api_version": "CLI Proxy API 版本",
@@ -2222,5 +2241,18 @@
     "preview_title": "試一試",
     "preview_placeholder": "貼上文字預覽脫敏效果",
     "preview_run": "預覽"
+  },
+  "provider_balance": {
+    "title": "供應商餘額",
+    "balance": "餘額",
+    "empty": "暫無餘額資料",
+    "loading": "正在讀取餘額...",
+    "load_failed": "餘額讀取失敗：{{message}}",
+    "refresh_one": "重新整理餘額",
+    "refresh_all": "重新整理全部餘額",
+    "refresh_failed": "{{name}} 餘額重新整理失敗：{{message}}",
+    "source_configured": "來自自訂餘額網址",
+    "source_known": "來自已知廠商餘額介面",
+    "source_probe": "來自自動偵測的餘額介面"
   }
 }

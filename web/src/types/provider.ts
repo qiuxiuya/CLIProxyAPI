@@ -61,5 +61,9 @@ export interface OpenAIProviderConfig {
   testModel?: string;
   response?: boolean;
   authIndex?: string;
+  balanceUrl?: string;
+  balancePath?: string;
+  balanceMethod?: string;
+  balanceToken?: string;
   [key: string]: unknown;
 }

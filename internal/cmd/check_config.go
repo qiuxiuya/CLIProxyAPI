@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/MoeForge/moego/json"
+	"github.com/router-for-me/CLIProxyAPI/v8/internal/balance"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/config"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/safemode"
 	"github.com/router-for-me/CLIProxyAPI/v8/internal/util"
@@ -496,7 +497,37 @@ func validateProviderRoutes(cfg *config.Config, report *CheckConfigReport) {
 				})
 			}
 		}
+		if strings.TrimSpace(compat.BalanceURL) != "" {
+			if errBalance := validateBalanceURL(compat.BalanceURL); errBalance != nil {
+				report.Errors = append(report.Errors, CheckConfigDiagnostic{
+					Stage:   "routing",
+					Code:    "invalid_balance_url",
+					Field:   prefix + ".balance-url",
+					Message: errBalance.Error(),
+				})
+			}
+		}
+		if _, errMethod := balance.FormatMethod(compat.BalanceMethod); errMethod != nil && strings.TrimSpace(compat.BalanceMethod) != "" {
+			report.Errors = append(report.Errors, CheckConfigDiagnostic{
+				Stage:   "routing",
+				Code:    "invalid_balance_method",
+				Field:   prefix + ".balance-method",
+				Message: errMethod.Error(),
+			})
+		}
 	}
+}
+
+// validateBalanceURL validates the optional provider balance endpoint.
+func validateBalanceURL(raw string) error {
+	parsed, errParse := url.Parse(strings.TrimSpace(raw))
+	if errParse != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return fmt.Errorf("invalid balance-url: must be an absolute http(s) URL")
+	}
+	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+		return fmt.Errorf("invalid balance-url: unsupported scheme %q", parsed.Scheme)
+	}
+	return nil
 }
 
 func normalizeCheckRoutingStrategy(raw string) (string, error) {

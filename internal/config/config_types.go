@@ -1503,6 +1503,21 @@ type OpenAICompatibility struct {
 	// Response makes every upstream request use the standard OpenAI Responses API
 	// (/responses), regardless of the downstream client protocol.
 	Response bool `yaml:"response,omitempty" json:"response,omitempty"`
+
+	// BalanceURL is the vendor endpoint that reports what is left on this provider's
+	// account or key. Empty triggers automatic relay detection (see balance probe).
+	BalanceURL string `yaml:"balance-url,omitempty" json:"balance-url,omitempty"`
+
+	// BalancePath locates the amount inside BalanceURL's JSON reply, using a dotted
+	// path such as "data.balance" or "data.total_available / 500000".
+	BalancePath string `yaml:"balance-path,omitempty" json:"balance-path,omitempty"`
+
+	// BalanceMethod optionally overrides the HTTP method used for BalanceURL. Defaults to GET.
+	BalanceMethod string `yaml:"balance-method,omitempty" json:"balance-method,omitempty"`
+
+	// BalanceToken is an account-level token sent as the Authorization header for BalanceURL
+	// instead of the provider's API key (for panels such as new-api's /api/user/self).
+	BalanceToken string `yaml:"balance-token,omitempty" json:"balance-token,omitempty"`
 }
 
 // CompatibilityIdentity returns the fields used to select a provider group.

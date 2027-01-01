@@ -511,6 +511,9 @@ func (h *Handler) persistLocked(c *gin.Context) bool {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": fmt.Sprintf("failed to save config: %v", err)})
 		return false
 	}
+	// Configuration edits (notably OpenAI-compatible providers) change what the
+	// custom-provider balance poll should read, so let the next poll reread.
+	invalidateProviderBalanceCache()
 	snapshot := h.reloadSnapshotConfigLocked()
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 	var reqCtx context.Context

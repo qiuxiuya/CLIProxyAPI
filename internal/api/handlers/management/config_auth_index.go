@@ -61,6 +61,10 @@ type openAICompatibilityWithAuthIndex struct {
 	DisableCooling        *bool                                    `json:"disable-cooling,omitempty"`
 	RequestRetry          *int                                     `json:"request-retry,omitempty"`
 	RequestScopedErrors   []config.RequestScopedErrorRule          `json:"request-scoped-errors,omitempty"`
+	BalanceURL            string                                   `json:"balance-url,omitempty"`
+	BalancePath           string                                   `json:"balance-path,omitempty"`
+	BalanceMethod         string                                   `json:"balance-method,omitempty"`
+	BalanceToken          string                                   `json:"balance-token,omitempty"`
 	AuthIndex             string                                   `json:"auth-index,omitempty"`
 }
 
@@ -923,6 +927,10 @@ func (h *Handler) openAICompatibilityWithAuthIndex() []openAICompatibilityWithAu
 			DisableCooling:        entry.DisableCooling,
 			RequestRetry:          entry.RequestRetry,
 			RequestScopedErrors:   entry.RequestScopedErrors,
+			BalanceURL:            entry.BalanceURL,
+			BalancePath:           entry.BalancePath,
+			BalanceMethod:         entry.BalanceMethod,
+			BalanceToken:          entry.BalanceToken,
 			AuthIndex:             "",
 		}
 		if len(entry.APIKeyEntries) == 0 {

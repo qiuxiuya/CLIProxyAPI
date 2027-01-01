@@ -268,11 +268,20 @@ const normalizeOpenAIProvider = (provider: unknown): OpenAIProviderConfig | null
   const testModel = provider['test-model'] ?? provider.testModel;
   const response = normalizeBoolean(provider.response);
 
+  const balanceUrl = normalizePrefix(provider['balance-url'] ?? provider.balanceUrl);
+  const balancePath = normalizePrefix(provider['balance-path'] ?? provider.balancePath);
+  const balanceMethod = normalizePrefix(provider['balance-method'] ?? provider.balanceMethod);
+  const balanceToken = normalizePrefix(provider['balance-token'] ?? provider.balanceToken);
+
   const result: OpenAIProviderConfig = {
     name: String(name),
     baseUrl: String(baseUrl),
     apiKeyEntries
   };
+  if (balanceUrl) result.balanceUrl = balanceUrl;
+  if (balancePath) result.balancePath = balancePath;
+  if (balanceMethod) result.balanceMethod = balanceMethod;
+  if (balanceToken) result.balanceToken = balanceToken;
 
   const disabled = normalizeBoolean(provider.disabled ?? provider['disabled']);
   if (disabled !== undefined) result.disabled = disabled;

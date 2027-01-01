@@ -86,6 +86,9 @@ func (s *Server) registerManagementRoutes() {
 		mgmt.POST("/quota/fetch", s.mgmt.FetchCredentialQuota)
 		mgmt.POST("/quota/reset", s.mgmt.ResetCredentialQuota)
 
+		mgmt.GET("/provider-balances", s.mgmt.GetProviderBalances)
+		mgmt.POST("/provider-balances/fetch", s.mgmt.FetchProviderBalance)
+
 		mgmt.GET("/api-keys", s.mgmt.GetAPIKeys)
 		mgmt.PUT("/api-keys", s.mgmt.PutAPIKeys)
 		mgmt.PATCH("/api-keys", s.mgmt.PatchAPIKeys)

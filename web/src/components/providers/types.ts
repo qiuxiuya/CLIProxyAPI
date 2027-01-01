@@ -16,6 +16,10 @@ export interface OpenAIFormState {
   testModel?: string;
   modelEntries: ModelEntry[];
   apiKeyEntries: ApiKeyEntry[];
+  balanceUrl: string;
+  balancePath: string;
+  balanceMethod: string;
+  balanceToken: string;
 }
 
 export interface AmpcodeUpstreamApiKeyEntry {

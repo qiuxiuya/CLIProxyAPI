@@ -505,7 +505,24 @@
     "model_search_placeholder": "按模型筛选...",
     "model_search_clear": "清除",
     "model_select_all": "全选",
-    "model_filter_empty": "暂无可筛选模型"
+    "model_filter_empty": "暂无可筛选模型",
+    "openai_balance_section": "余额查询",
+    "openai_balance_url_label": "余额地址",
+    "openai_balance_url_placeholder": "https://relay.example/api/usage/token",
+    "openai_balance_url_hint": "留空时后端会自动探测已知厂商或中继的余额接口。",
+    "openai_balance_path_label": "余额字段",
+    "openai_balance_path_placeholder": "data.total_available / 500000",
+    "openai_balance_path_hint": "支持算术表达式，如 data.total_available / 500000，可用“;”分隔多个带标签的数值。",
+    "openai_balance_method_label": "请求方法",
+    "openai_balance_method_hint": "余额地址使用的 HTTP 方法，默认 GET。",
+    "openai_balance_token_label": "账户令牌",
+    "openai_balance_token_placeholder": "new-api / api/user/self 或 sub2api 的登录令牌",
+    "openai_balance_token_hint": "用于账户级余额查询，留空则使用供应商的 API Key。",
+    "openai_balance_check_action": "检查余额",
+    "openai_balance_checking": "正在检查余额...",
+    "openai_balance_check_result": "余额：{{text}}",
+    "openai_balance_check_failed": "检查失败：{{message}}",
+    "openai_balance_check_requires_save": "请先保存供应商后再检查余额。"
   },
   "auth_files": {
     "title": "认证文件管理",
@@ -2119,7 +2136,9 @@
   },
   "sidebar": {
     "toggle_expand": "展开侧边栏",
-    "toggle_collapse": "收起侧边栏"
+    "toggle_collapse": "收起侧边栏",
+    "remaining_badge": "余量",
+    "remaining_tooltip": "当前最低余量"
   },
   "footer": {
     "api_version": "CLI Proxy API 版本",
@@ -2198,5 +2217,18 @@
     "preview_title": "试一试",
     "preview_placeholder": "粘贴文本预览脱敏效果",
     "preview_run": "预览"
+  },
+  "provider_balance": {
+    "title": "供应商余额",
+    "balance": "余额",
+    "empty": "暂无余额数据",
+    "loading": "正在读取余额...",
+    "load_failed": "余额读取失败：{{message}}",
+    "refresh_one": "刷新余额",
+    "refresh_all": "刷新全部余额",
+    "refresh_failed": "{{name}} 余额刷新失败：{{message}}",
+    "source_configured": "来自自定义余额地址",
+    "source_known": "来自已知厂商余额接口",
+    "source_probe": "来自自动探测的余额接口"
   }
 }

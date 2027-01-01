@@ -12,7 +12,7 @@ import { IconEye, IconEyeOff } from '@/components/ui/icons';
 import { SecondaryScreenShell } from '@/components/common/SecondaryScreenShell';
 import { useEdgeSwipeBack } from '@/hooks/useEdgeSwipeBack';
 import { useNotificationStore } from '@/stores';
-import { apiCallApi, getApiCallErrorMessage } from '@/services/api';
+import { apiCallApi, getApiCallErrorMessage, providerBalancesApi } from '@/services/api';
 import type { ApiKeyEntry } from '@/types';
 import { normalizeAuthIndex } from '@/utils/authIndex';
 import { buildHeaderObject, hasHeader } from '@/utils/headers';
@@ -137,6 +137,38 @@ export function AiProvidersOpenAIEditPage() {
   const [isTestingKeys, setIsTestingKeys] = useState(false);
   const [visibleKeyIndexes, setVisibleKeyIndexes] = useState<Set<number>>(new Set());
   const opencodeSessionIdRef = useRef(createOpencodeSessionId());
+  const [checkingBalance, setCheckingBalance] = useState(false);
+  const [balanceCheckMessage, setBalanceCheckMessage] = useState('');
+
+  const handleCheckBalance = useCallback(async () => {
+    const name = form.name.trim();
+    if (!name) return;
+    setCheckingBalance(true);
+    setBalanceCheckMessage('');
+    try {
+      const result = await providerBalancesApi.fetch(name);
+      if (!result) {
+        setBalanceCheckMessage(t('ai_providers.openai_balance_check_failed', { message: t('common.unknown_error') }));
+        return;
+      }
+      if (result.error && !result.text) {
+        setBalanceCheckMessage(
+          t('ai_providers.openai_balance_check_failed', { message: result.error })
+        );
+        return;
+      }
+      setBalanceCheckMessage(
+        t('ai_providers.openai_balance_check_result', {
+          text: result.text || t('provider_balance.empty')
+        })
+      );
+    } catch (err: unknown) {
+      const message = getErrorMessage(err) || t('common.unknown_error');
+      setBalanceCheckMessage(t('ai_providers.openai_balance_check_failed', { message }));
+    } finally {
+      setCheckingBalance(false);
+    }
+  }, [form.name, t]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -695,6 +727,71 @@ export function AiProvidersOpenAIEditPage() {
               onChange={(e) => setForm((prev) => ({ ...prev, baseUrl: e.target.value }))}
               disabled={saving || disableControls || isTestingKeys}
             />
+
+            <div className="form-group">
+              <label>{t('ai_providers.openai_balance_section')}</label>
+            </div>
+            <Input
+              label={t('ai_providers.openai_balance_url_label')}
+              placeholder={t('ai_providers.openai_balance_url_placeholder')}
+              hint={t('ai_providers.openai_balance_url_hint')}
+              value={form.balanceUrl}
+              onChange={(e) => setForm((prev) => ({ ...prev, balanceUrl: e.target.value }))}
+              disabled={saving || disableControls || isTestingKeys}
+            />
+            <Input
+              label={t('ai_providers.openai_balance_path_label')}
+              placeholder={t('ai_providers.openai_balance_path_placeholder')}
+              hint={t('ai_providers.openai_balance_path_hint')}
+              value={form.balancePath}
+              onChange={(e) => setForm((prev) => ({ ...prev, balancePath: e.target.value }))}
+              disabled={saving || disableControls || isTestingKeys}
+            />
+            <div className="form-group">
+              <label>{t('ai_providers.openai_balance_method_label')}</label>
+              <Select
+                value={form.balanceMethod || 'GET'}
+                options={[
+                  { value: 'GET', label: 'GET' },
+                  { value: 'POST', label: 'POST' },
+                ]}
+                onChange={(value) => setForm((prev) => ({ ...prev, balanceMethod: value }))}
+                ariaLabel={t('ai_providers.openai_balance_method_label')}
+                disabled={saving || disableControls || isTestingKeys}
+              />
+              <div className="hint">{t('ai_providers.openai_balance_method_hint')}</div>
+            </div>
+            <Input
+              label={t('ai_providers.openai_balance_token_label')}
+              placeholder={t('ai_providers.openai_balance_token_placeholder')}
+              hint={t('ai_providers.openai_balance_token_hint')}
+              value={form.balanceToken}
+              onChange={(e) => setForm((prev) => ({ ...prev, balanceToken: e.target.value }))}
+              disabled={saving || disableControls || isTestingKeys}
+            />
+            <div className="form-group">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleCheckBalance()}
+                disabled={saving || disableControls || isTestingKeys || !hasIndexParam}
+                loading={checkingBalance}
+                title={
+                  hasIndexParam
+                    ? t('ai_providers.openai_balance_check_action')
+                    : t('ai_providers.openai_balance_check_requires_save')
+                }
+              >
+                {checkingBalance
+                  ? t('ai_providers.openai_balance_checking')
+                  : t('ai_providers.openai_balance_check_action')}
+              </Button>
+              {balanceCheckMessage && (
+                <div className="hint" role="status">
+                  {balanceCheckMessage}
+                </div>
+              )}
+            </div>
 
             <div className="form-group">
               <label>{t('ai_providers.openai_response_label')}</label>

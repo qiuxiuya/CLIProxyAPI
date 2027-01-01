@@ -30,8 +30,11 @@ import {
   useConfigStore,
   useLanguageStore,
   useNotificationStore,
+  useQuotaStore,
   useThemeStore,
 } from '@/stores';
+import { useProviderBalances } from '@/hooks/useProviderBalances';
+import { formatRemainingBadge, summarizeRemaining } from '@/utils/quota/summary';
 import { triggerHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useRequestMonitoringAvailability } from '@/hooks/useRequestMonitoringAvailability';
@@ -224,6 +227,12 @@ export function MainLayout() {
   const clearCache = useConfigStore((state) => state.clearCache);
   const requestMonitoringAvailability = useRequestMonitoringAvailability();
 
+  // Lowest remaining allowance across cached OAuth quota states and custom
+  // provider balances. The badge is hidden entirely when nothing is loaded.
+  useProviderBalances();
+  const quotaStore = useQuotaStore();
+  const remainingBadge = formatRemainingBadge(summarizeRemaining(quotaStore));
+
   const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
   const language = useLanguageStore((state) => state.language);
@@ -400,7 +409,13 @@ export function MainLayout() {
     { path: '/ai-providers', label: t('nav.ai_providers'), icon: sidebarIcons.aiProviders },
     { path: '/auth-files', label: t('nav.auth_files'), icon: sidebarIcons.authFiles },
     { path: '/oauth', label: t('nav.oauth', { defaultValue: 'OAuth' }), icon: sidebarIcons.oauth },
-    { path: '/quota', label: t('nav.quota_management'), icon: sidebarIcons.quota },
+    {
+      path: '/quota',
+      label: t('nav.quota_management'),
+      icon: sidebarIcons.quota,
+      badge: remainingBadge,
+      badgeTitle: remainingBadge ? t('sidebar.remaining_tooltip') : undefined,
+    },
     ...(requestMonitoringAvailability.available || requestMonitoringAvailability.checking
       ? [{ path: '/monitoring', label: t('nav.monitoring_center'), icon: sidebarIcons.monitoring }]
       : []),
@@ -671,10 +686,15 @@ export function MainLayout() {
                 to={item.path}
                 className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                 onClick={() => setSidebarOpen(false)}
-                title={showSidebarLabels ? undefined : item.label}
+                title={showSidebarLabels ? item.badgeTitle : item.label}
               >
                 <span className="nav-icon">{item.icon}</span>
                 {showSidebarLabels && <span className="nav-label">{item.label}</span>}
+                {item.badge && showSidebarLabels && (
+                  <span className="nav-badge" title={item.badgeTitle}>
+                    {item.badge}
+                  </span>
+                )}
               </NavLink>
             ))}
           </div>

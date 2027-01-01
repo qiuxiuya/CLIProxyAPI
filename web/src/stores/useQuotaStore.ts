@@ -9,6 +9,7 @@ import type {
   CodexQuotaState,
   GeminiCliQuotaState,
   KimiQuotaState,
+  ProviderBalanceState,
   XaiQuotaState,
 } from '@/types';
 
@@ -21,12 +22,14 @@ interface QuotaStoreState {
   geminiCliQuota: Record<string, GeminiCliQuotaState>;
   kimiQuota: Record<string, KimiQuotaState>;
   xaiQuota: Record<string, XaiQuotaState>;
+  providerBalance: Record<string, ProviderBalanceState>;
   setAntigravityQuota: (updater: QuotaUpdater<Record<string, AntigravityQuotaState>>) => void;
   setClaudeQuota: (updater: QuotaUpdater<Record<string, ClaudeQuotaState>>) => void;
   setCodexQuota: (updater: QuotaUpdater<Record<string, CodexQuotaState>>) => void;
   setGeminiCliQuota: (updater: QuotaUpdater<Record<string, GeminiCliQuotaState>>) => void;
   setKimiQuota: (updater: QuotaUpdater<Record<string, KimiQuotaState>>) => void;
   setXaiQuota: (updater: QuotaUpdater<Record<string, XaiQuotaState>>) => void;
+  setProviderBalance: (updater: QuotaUpdater<Record<string, ProviderBalanceState>>) => void;
   clearQuotaCache: () => void;
 }
 
@@ -44,6 +47,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
   geminiCliQuota: {},
   kimiQuota: {},
   xaiQuota: {},
+  providerBalance: {},
   setAntigravityQuota: (updater) =>
     set((state) => ({
       antigravityQuota: resolveUpdater(updater, state.antigravityQuota)
@@ -68,6 +72,10 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
     set((state) => ({
       xaiQuota: resolveUpdater(updater, state.xaiQuota)
     })),
+  setProviderBalance: (updater) =>
+    set((state) => ({
+      providerBalance: resolveUpdater(updater, state.providerBalance)
+    })),
   clearQuotaCache: () =>
     set({
       antigravityQuota: {},
@@ -75,6 +83,7 @@ export const useQuotaStore = create<QuotaStoreState>((set) => ({
       codexQuota: {},
       geminiCliQuota: {},
       kimiQuota: {},
-      xaiQuota: {}
+      xaiQuota: {},
+      providerBalance: {}
     })
 }));
