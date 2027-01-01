@@ -75,7 +75,14 @@ function readCommercialModeFromYaml(yamlContent: string): boolean {
   try {
     const parsed = parseYaml(yamlContent);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
-    return Boolean((parsed as Record<string, unknown>)['commercial-mode']);
+    const record = parsed as Record<string, unknown>;
+    // v8 moves commercial-mode under server; legacy flat files keep it at the root.
+    const server = record.server;
+    if (server && typeof server === 'object' && !Array.isArray(server)) {
+      const value = (server as Record<string, unknown>)['commercial-mode'];
+      if (value !== undefined) return Boolean(value);
+    }
+    return Boolean(record['commercial-mode']);
   } catch {
     return false;
   }

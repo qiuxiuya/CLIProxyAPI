@@ -49,9 +49,199 @@ function parseApiKeysText(raw: unknown): string {
   return keys.join('\n');
 }
 
+type YamlDocument = ReturnType<typeof parseDocument>;
+type YamlPath = string[];
+
+// v8 layouts group settings under sections (`server`, `access`, `observability`, ...),
+// while legacy flat files keep them at the root. Each editable field records both
+// spellings; reads prefer the v8 location by presence (explicit false/0/empty included)
+// and writes update whichever spelling the document already uses.
+type ConfigPathPair = { v8: YamlPath; legacy: YamlPath };
+
+const CONFIG_PATHS = {
+  host: { v8: ['server', 'host'], legacy: ['host'] },
+  port: { v8: ['server', 'port'], legacy: ['port'] },
+  tls: { v8: ['server', 'tls'], legacy: ['tls'] },
+  commercialMode: { v8: ['server', 'commercial-mode'], legacy: ['commercial-mode'] },
+  management: { v8: ['management'], legacy: ['remote-management'] },
+  apiKeys: { v8: ['access', 'api-keys'], legacy: ['api-keys'] },
+  authDir: { v8: ['oauth', 'auth-dir'], legacy: ['auth-dir'] },
+  authAutoRefreshWorkers: {
+    v8: ['oauth', 'auth-auto-refresh-workers'],
+    legacy: ['auth-auto-refresh-workers']
+  },
+  wsAuth: { v8: ['oauth', 'providers', 'aistudio', 'ws-auth'], legacy: ['ws-auth'] },
+  codexHeaderDefaults: {
+    v8: ['oauth', 'providers', 'codex', 'header-defaults'],
+    legacy: ['codex-header-defaults']
+  },
+  claudeHeaderDefaults: {
+    v8: ['upstream', 'claude', 'header-defaults'],
+    legacy: ['claude-header-defaults']
+  },
+  antigravitySignatureCacheEnabled: {
+    v8: ['oauth', 'providers', 'antigravity', 'signature-cache-enabled'],
+    legacy: ['antigravity-signature-cache-enabled']
+  },
+  antigravitySignatureBypassStrict: {
+    v8: ['oauth', 'providers', 'antigravity', 'signature-bypass-strict'],
+    legacy: ['antigravity-signature-bypass-strict']
+  },
+  antigravityCredits: {
+    v8: ['oauth', 'providers', 'antigravity', 'antigravity-credits'],
+    legacy: ['quota-exceeded', 'antigravity-credits']
+  },
+  debug: { v8: ['observability', 'logs', 'debug'], legacy: ['debug'] },
+  loggingToFile: { v8: ['observability', 'logs', 'logging-to-file'], legacy: ['logging-to-file'] },
+  logsMaxTotalSizeMb: {
+    v8: ['observability', 'logs', 'logs-max-total-size-mb'],
+    legacy: ['logs-max-total-size-mb']
+  },
+  errorLogsMaxFiles: {
+    v8: ['observability', 'logs', 'error-logs-max-files'],
+    legacy: ['error-logs-max-files']
+  },
+  usageStatisticsEnabled: {
+    v8: ['observability', 'usage', 'usage-statistics-enabled'],
+    legacy: ['usage-statistics-enabled']
+  },
+  redisUsageQueueRetentionSeconds: {
+    v8: ['observability', 'usage', 'redis-usage-queue-retention-seconds'],
+    legacy: ['redis-usage-queue-retention-seconds']
+  },
+  proxyUrl: { v8: ['requests', 'proxy-url'], legacy: ['proxy-url'] },
+  passthroughHeaders: { v8: ['requests', 'passthrough-headers'], legacy: ['passthrough-headers'] },
+  nonstreamKeepaliveInterval: {
+    v8: ['requests', 'nonstream-keepalive-interval'],
+    legacy: ['nonstream-keepalive-interval']
+  },
+  streaming: { v8: ['requests', 'streaming'], legacy: ['streaming'] },
+  payload: { v8: ['requests', 'payload'], legacy: ['payload'] },
+  forceModelPrefix: { v8: ['routing', 'force-model-prefix'], legacy: ['force-model-prefix'] },
+  requestRetry: { v8: ['routing', 'retry', 'request-retry'], legacy: ['request-retry'] },
+  maxRetryCredentials: {
+    v8: ['routing', 'retry', 'max-retry-credentials'],
+    legacy: ['max-retry-credentials']
+  },
+  maxRetryInterval: { v8: ['routing', 'retry', 'max-retry-interval'], legacy: ['max-retry-interval'] },
+  disableCooling: { v8: ['routing', 'cooldown', 'disable-cooling'], legacy: ['disable-cooling'] },
+  disableImageGeneration: {
+    v8: ['multimedia', 'disable-image-generation'],
+    legacy: ['disable-image-generation']
+  }
+} satisfies Record<string, ConfigPathPair>;
+
+// Removed setting with no v8 location; legacy files may still carry it.
+const GEMINI_CLI_ENDPOINT_PATH: YamlPath = ['enable-gemini-cli-endpoint'];
+
+const V8_ONLY_ROOTS = [
+  'server',
+  'access',
+  'management',
+  'requests',
+  'upstream',
+  'observability',
+  'multimedia',
+  'oauth',
+  'client',
+  'credentials',
+  'models',
+  'sanitize'
+];
+
+function isV8ConfigDocument(doc: YamlDocument): boolean {
+  const version = doc.getIn(['config-version']);
+  if (version === 8 || version === '8') return true;
+  // A root-level `api-keys` mapping is the v8 grouped-credential layout;
+  // a sequence there is the legacy client-key list.
+  if (isMap(doc.getIn(['api-keys'], true))) return true;
+  if (doc.hasIn(['access'])) return true;
+  return V8_ONLY_ROOTS.some((root) => doc.hasIn([root]));
+}
+
+function readAtPath(
+  record: Record<string, unknown>,
+  path: YamlPath
+): { found: boolean; value: unknown } {
+  let current: unknown = record;
+  for (let index = 0; index < path.length; index += 1) {
+    const container = asRecord(current);
+    if (!container) return { found: false, value: undefined };
+    const key = path[index];
+    if (!Object.prototype.hasOwnProperty.call(container, key)) {
+      return { found: false, value: undefined };
+    }
+    current = container[key];
+    if (index === path.length - 1) return { found: true, value: current };
+  }
+  return { found: false, value: undefined };
+}
+
+function readConfigValue(
+  record: Record<string, unknown>,
+  pair: ConfigPathPair
+): { found: boolean; value: unknown } {
+  const v8 = readAtPath(record, pair.v8);
+  if (v8.found) return v8;
+  return readAtPath(record, pair.legacy);
+}
+
+function readConfigRecord(
+  record: Record<string, unknown>,
+  pair: ConfigPathPair
+): Record<string, unknown> | null {
+  return asRecord(readConfigValue(record, pair).value);
+}
+
+function readConfigString(record: Record<string, unknown>, pair: ConfigPathPair): string {
+  const { found, value } = readConfigValue(record, pair);
+  if (!found || value === undefined || value === null) return '';
+  return typeof value === 'string' ? value : String(value);
+}
+
+function readConfigBoolean(
+  record: Record<string, unknown>,
+  pair: ConfigPathPair,
+  fallback = false
+): boolean {
+  const { found, value } = readConfigValue(record, pair);
+  if (!found) return fallback;
+  return Boolean(value);
+}
+
+function readNestedString(record: Record<string, unknown> | null, keys: YamlPath): string {
+  if (!record) return '';
+  const { value } = readAtPath(record, keys);
+  return typeof value === 'string' ? value : '';
+}
+
+function readNestedBoolean(
+  record: Record<string, unknown> | null,
+  keys: YamlPath,
+  fallback = false
+): boolean {
+  if (!record) return fallback;
+  const { found, value } = readAtPath(record, keys);
+  if (!found) return fallback;
+  return Boolean(value);
+}
+
+function resolveDocPath(doc: YamlDocument, pair: ConfigPathPair, preferV8: boolean): YamlPath {
+  if (doc.hasIn(pair.v8)) return pair.v8;
+  if (doc.hasIn(pair.legacy)) return pair.legacy;
+  return preferV8 ? pair.v8 : pair.legacy;
+}
+
 function resolveApiKeysText(parsed: Record<string, unknown>): string {
-  if (Object.prototype.hasOwnProperty.call(parsed, 'api-keys')) {
-    return parseApiKeysText(parsed['api-keys']);
+  const v8Keys = readAtPath(parsed, CONFIG_PATHS.apiKeys.v8);
+  if (v8Keys.found && Array.isArray(v8Keys.value)) {
+    return parseApiKeysText(v8Keys.value);
+  }
+
+  // Legacy root list; a mapping at this root is grouped provider credentials, not client keys.
+  const legacyKeys = readAtPath(parsed, CONFIG_PATHS.apiKeys.legacy);
+  if (legacyKeys.found && Array.isArray(legacyKeys.value)) {
+    return parseApiKeysText(legacyKeys.value);
   }
 
   const auth = asRecord(parsed.auth);
@@ -65,9 +255,6 @@ function resolveApiKeysText(parsed: Record<string, unknown>): string {
 
   return parseApiKeysText(configApiKeyProvider['api-keys']);
 }
-
-type YamlDocument = ReturnType<typeof parseDocument>;
-type YamlPath = string[];
 
 function docHas(doc: YamlDocument, path: YamlPath): boolean {
   return doc.hasIn(path);
@@ -84,6 +271,16 @@ function deleteIfMapEmpty(doc: YamlDocument, path: YamlPath): void {
   const value = doc.getIn(path, true);
   if (!isMap(value)) return;
   if (value.items.length === 0) doc.deleteIn(path);
+}
+
+// After removing a nested field (e.g. access.api-keys), drop container maps that became empty.
+function deleteEmptyAncestors(doc: YamlDocument, path: YamlPath): void {
+  for (let depth = path.length - 1; depth > 0; depth -= 1) {
+    const parentPath = path.slice(0, depth);
+    const before = doc.getIn(parentPath, true);
+    if (!isMap(before) || before.items.length !== 0) return;
+    doc.deleteIn(parentPath);
+  }
 }
 
 function setBooleanInDoc(doc: YamlDocument, path: YamlPath, value: boolean): void {
@@ -1013,18 +1210,18 @@ export function useVisualConfig() {
 
       const parsedRaw: unknown = parseYaml(yamlContent) || {};
       const parsed = asRecord(parsedRaw) ?? {};
-      const tls = asRecord(parsed.tls);
-      const remoteManagement = asRecord(parsed['remote-management']);
-      const quotaExceeded = asRecord(parsed['quota-exceeded']);
+      const tls = readConfigRecord(parsed, CONFIG_PATHS.tls);
+      const remoteManagement = readConfigRecord(parsed, CONFIG_PATHS.management);
+      const quotaExceeded = asRecord(readAtPath(parsed, ['quota-exceeded']).value);
       const routing = asRecord(parsed.routing);
-      const payload = asRecord(parsed.payload);
-      const streaming = asRecord(parsed.streaming);
-      const claudeHeaderDefaults = asRecord(parsed['claude-header-defaults']);
-      const codexHeaderDefaults = asRecord(parsed['codex-header-defaults']);
+      const payload = readConfigRecord(parsed, CONFIG_PATHS.payload);
+      const streaming = readConfigRecord(parsed, CONFIG_PATHS.streaming);
+      const claudeHeaderDefaults = readConfigRecord(parsed, CONFIG_PATHS.claudeHeaderDefaults);
+      const codexHeaderDefaults = readConfigRecord(parsed, CONFIG_PATHS.codexHeaderDefaults);
 
       const newValues: VisualConfigValues = {
-        host: typeof parsed.host === 'string' ? parsed.host : '',
-        port: String(parsed.port ?? ''),
+        host: readConfigString(parsed, CONFIG_PATHS.host),
+        port: readConfigString(parsed, CONFIG_PATHS.port),
 
         tlsEnable: Boolean(tls?.enable),
         tlsCert: typeof tls?.cert === 'string' ? tls.cert : '',
@@ -1044,71 +1241,60 @@ export function useVisualConfig() {
               ? remoteManagement['panel-repo']
               : '',
 
-        authDir: typeof parsed['auth-dir'] === 'string' ? parsed['auth-dir'] : '',
+        authDir: readConfigString(parsed, CONFIG_PATHS.authDir),
         apiKeysText: resolveApiKeysText(parsed),
 
-        debug: Boolean(parsed.debug),
-        commercialMode: Boolean(parsed['commercial-mode']),
-        usageStatisticsEnabled: Boolean(
-          parsed['usage-statistics-enabled'] ?? parsed.usageStatisticsEnabled
-        ),
-        loggingToFile: Boolean(parsed['logging-to-file']),
-        logsMaxTotalSizeMb: String(parsed['logs-max-total-size-mb'] ?? ''),
-        errorLogsMaxFiles: String(parsed['error-logs-max-files'] ?? ''),
-        redisUsageQueueRetentionSeconds: String(
-          parsed['redis-usage-queue-retention-seconds'] ??
-            parsed.redisUsageQueueRetentionSeconds ??
-            ''
+        debug: readConfigBoolean(parsed, CONFIG_PATHS.debug),
+        commercialMode: readConfigBoolean(parsed, CONFIG_PATHS.commercialMode),
+        usageStatisticsEnabled: readConfigBoolean(parsed, CONFIG_PATHS.usageStatisticsEnabled),
+        loggingToFile: readConfigBoolean(parsed, CONFIG_PATHS.loggingToFile),
+        logsMaxTotalSizeMb: readConfigString(parsed, CONFIG_PATHS.logsMaxTotalSizeMb),
+        errorLogsMaxFiles: readConfigString(parsed, CONFIG_PATHS.errorLogsMaxFiles),
+        redisUsageQueueRetentionSeconds: readConfigString(
+          parsed,
+          CONFIG_PATHS.redisUsageQueueRetentionSeconds
         ),
 
-        proxyUrl: typeof parsed['proxy-url'] === 'string' ? parsed['proxy-url'] : '',
-        forceModelPrefix: Boolean(parsed['force-model-prefix']),
-        passthroughHeaders: Boolean(parsed['passthrough-headers']),
-        requestRetry: String(parsed['request-retry'] ?? ''),
-        maxRetryCredentials: String(parsed['max-retry-credentials'] ?? ''),
-        maxRetryInterval: String(parsed['max-retry-interval'] ?? ''),
-        disableCooling: Boolean(parsed['disable-cooling']),
-        disableImageGeneration: parseDisableImageGenerationMode(parsed['disable-image-generation']),
-        authAutoRefreshWorkers: String(parsed['auth-auto-refresh-workers'] ?? ''),
-        wsAuth: Boolean(parsed['ws-auth']),
-        enableGeminiCliEndpoint: Boolean(parsed['enable-gemini-cli-endpoint']),
-        antigravitySignatureCacheEnabled: Boolean(
-          parsed['antigravity-signature-cache-enabled'] ?? true
+        proxyUrl: readConfigString(parsed, CONFIG_PATHS.proxyUrl),
+        forceModelPrefix: readConfigBoolean(parsed, CONFIG_PATHS.forceModelPrefix),
+        passthroughHeaders: readConfigBoolean(parsed, CONFIG_PATHS.passthroughHeaders),
+        requestRetry: readConfigString(parsed, CONFIG_PATHS.requestRetry),
+        maxRetryCredentials: readConfigString(parsed, CONFIG_PATHS.maxRetryCredentials),
+        maxRetryInterval: readConfigString(parsed, CONFIG_PATHS.maxRetryInterval),
+        disableCooling: readConfigBoolean(parsed, CONFIG_PATHS.disableCooling),
+        disableImageGeneration: parseDisableImageGenerationMode(
+          readConfigValue(parsed, CONFIG_PATHS.disableImageGeneration).value
         ),
-        antigravitySignatureBypassStrict: Boolean(parsed['antigravity-signature-bypass-strict']),
+        authAutoRefreshWorkers: readConfigString(parsed, CONFIG_PATHS.authAutoRefreshWorkers),
+        wsAuth: readConfigBoolean(parsed, CONFIG_PATHS.wsAuth),
+        enableGeminiCliEndpoint: Boolean(
+          readAtPath(parsed, GEMINI_CLI_ENDPOINT_PATH).value ?? false
+        ),
+        antigravitySignatureCacheEnabled: readConfigBoolean(
+          parsed,
+          CONFIG_PATHS.antigravitySignatureCacheEnabled,
+          true
+        ),
+        antigravitySignatureBypassStrict: readConfigBoolean(
+          parsed,
+          CONFIG_PATHS.antigravitySignatureBypassStrict
+        ),
 
-        claudeHeaderUserAgent:
-          typeof claudeHeaderDefaults?.['user-agent'] === 'string'
-            ? claudeHeaderDefaults['user-agent']
-            : '',
-        claudeHeaderPackageVersion:
-          typeof claudeHeaderDefaults?.['package-version'] === 'string'
-            ? claudeHeaderDefaults['package-version']
-            : '',
-        claudeHeaderRuntimeVersion:
-          typeof claudeHeaderDefaults?.['runtime-version'] === 'string'
-            ? claudeHeaderDefaults['runtime-version']
-            : '',
-        claudeHeaderOs: typeof claudeHeaderDefaults?.os === 'string' ? claudeHeaderDefaults.os : '',
-        claudeHeaderArch:
-          typeof claudeHeaderDefaults?.arch === 'string' ? claudeHeaderDefaults.arch : '',
-        claudeHeaderTimeout:
-          typeof claudeHeaderDefaults?.timeout === 'string' ? claudeHeaderDefaults.timeout : '',
-        claudeHeaderStabilizeDeviceProfile: Boolean(
-          claudeHeaderDefaults?.['stabilize-device-profile']
-        ),
-        codexHeaderUserAgent:
-          typeof codexHeaderDefaults?.['user-agent'] === 'string'
-            ? codexHeaderDefaults['user-agent']
-            : '',
-        codexHeaderBetaFeatures:
-          typeof codexHeaderDefaults?.['beta-features'] === 'string'
-            ? codexHeaderDefaults['beta-features']
-            : '',
+        claudeHeaderUserAgent: readNestedString(claudeHeaderDefaults, ['user-agent']),
+        claudeHeaderPackageVersion: readNestedString(claudeHeaderDefaults, ['package-version']),
+        claudeHeaderRuntimeVersion: readNestedString(claudeHeaderDefaults, ['runtime-version']),
+        claudeHeaderOs: readNestedString(claudeHeaderDefaults, ['os']),
+        claudeHeaderArch: readNestedString(claudeHeaderDefaults, ['arch']),
+        claudeHeaderTimeout: readNestedString(claudeHeaderDefaults, ['timeout']),
+        claudeHeaderStabilizeDeviceProfile: readNestedBoolean(claudeHeaderDefaults, [
+          'stabilize-device-profile'
+        ]),
+        codexHeaderUserAgent: readNestedString(codexHeaderDefaults, ['user-agent']),
+        codexHeaderBetaFeatures: readNestedString(codexHeaderDefaults, ['beta-features']),
 
         quotaSwitchProject: Boolean(quotaExceeded?.['switch-project'] ?? true),
         quotaSwitchPreviewModel: Boolean(quotaExceeded?.['switch-preview-model'] ?? true),
-        quotaAntigravityCredits: Boolean(quotaExceeded?.['antigravity-credits'] ?? false),
+        quotaAntigravityCredits: readConfigBoolean(parsed, CONFIG_PATHS.antigravityCredits),
 
         routingStrategy: routing?.strategy === 'fill-first' ? 'fill-first' : 'round-robin',
         routingSessionAffinity: Boolean(
@@ -1132,7 +1318,10 @@ export function useVisualConfig() {
         streaming: {
           keepaliveSeconds: String(streaming?.['keepalive-seconds'] ?? ''),
           bootstrapRetries: String(streaming?.['bootstrap-retries'] ?? ''),
-          nonstreamKeepaliveInterval: String(parsed['nonstream-keepalive-interval'] ?? ''),
+          nonstreamKeepaliveInterval: readConfigString(
+            parsed,
+            CONFIG_PATHS.nonstreamKeepaliveInterval
+          ),
         },
       };
 
@@ -1154,117 +1343,157 @@ export function useVisualConfig() {
           doc.contents = doc.createNode({}) as unknown as typeof doc.contents;
         }
         const values = visualValues;
+        const preferV8 = isV8ConfigDocument(doc);
+        const pathOf = (pair: ConfigPathPair): YamlPath =>
+          resolveDocPath(doc, pair, preferV8);
 
-        setStringInDoc(doc, ['host'], values.host);
-        setIntFromStringInDoc(doc, ['port'], values.port);
+        const hostPath = pathOf(CONFIG_PATHS.host);
+        setStringInDoc(doc, hostPath, values.host);
+        setIntFromStringInDoc(doc, pathOf(CONFIG_PATHS.port), values.port);
 
+        const tlsPath = pathOf(CONFIG_PATHS.tls);
         if (
-          docHas(doc, ['tls']) ||
+          docHas(doc, tlsPath) ||
           values.tlsEnable ||
           values.tlsCert.trim() ||
           values.tlsKey.trim()
         ) {
-          ensureMapInDoc(doc, ['tls']);
-          setBooleanInDoc(doc, ['tls', 'enable'], values.tlsEnable);
-          setStringInDoc(doc, ['tls', 'cert'], values.tlsCert);
-          setStringInDoc(doc, ['tls', 'key'], values.tlsKey);
-          deleteIfMapEmpty(doc, ['tls']);
+          ensureMapInDoc(doc, tlsPath);
+          setBooleanInDoc(doc, [...tlsPath, 'enable'], values.tlsEnable);
+          setStringInDoc(doc, [...tlsPath, 'cert'], values.tlsCert);
+          setStringInDoc(doc, [...tlsPath, 'key'], values.tlsKey);
+          deleteIfMapEmpty(doc, tlsPath);
         }
 
+        const managementPath = pathOf(CONFIG_PATHS.management);
         if (
-          docHas(doc, ['remote-management']) ||
+          docHas(doc, managementPath) ||
           values.rmAllowRemote ||
           values.rmSecretKey.trim() ||
           values.rmDisableControlPanel ||
           values.rmDisableAutoUpdatePanel ||
           values.rmPanelRepo.trim()
         ) {
-          ensureMapInDoc(doc, ['remote-management']);
-          setBooleanInDoc(doc, ['remote-management', 'allow-remote'], values.rmAllowRemote);
-          setStringInDoc(doc, ['remote-management', 'secret-key'], values.rmSecretKey);
+          ensureMapInDoc(doc, managementPath);
+          setBooleanInDoc(doc, [...managementPath, 'allow-remote'], values.rmAllowRemote);
+          setStringInDoc(doc, [...managementPath, 'secret-key'], values.rmSecretKey);
           setBooleanInDoc(
             doc,
-            ['remote-management', 'disable-control-panel'],
+            [...managementPath, 'disable-control-panel'],
             values.rmDisableControlPanel
           );
           setBooleanInDoc(
             doc,
-            ['remote-management', 'disable-auto-update-panel'],
+            [...managementPath, 'disable-auto-update-panel'],
             values.rmDisableAutoUpdatePanel
           );
-          setStringInDoc(doc, ['remote-management', 'panel-github-repository'], values.rmPanelRepo);
-          if (docHas(doc, ['remote-management', 'panel-repo'])) {
-            doc.deleteIn(['remote-management', 'panel-repo']);
+          setStringInDoc(doc, [...managementPath, 'panel-github-repository'], values.rmPanelRepo);
+          if (docHas(doc, [...managementPath, 'panel-repo'])) {
+            doc.deleteIn([...managementPath, 'panel-repo']);
           }
-          deleteIfMapEmpty(doc, ['remote-management']);
+          deleteIfMapEmpty(doc, managementPath);
         }
 
-        setStringInDoc(doc, ['auth-dir'], values.authDir);
-        const apiKeys = values.apiKeysText
-          .split('\n')
-          .map((key) => key.trim())
-          .filter(Boolean);
-        if (apiKeys.length > 0) {
-          doc.setIn(['api-keys'], apiKeys);
-        } else if (docHas(doc, ['api-keys'])) {
-          doc.deleteIn(['api-keys']);
+        setStringInDoc(doc, pathOf(CONFIG_PATHS.authDir), values.authDir);
+
+        // A root-level `api-keys` mapping holds grouped provider credentials
+        // (api-keys.codex[...], ...), not client keys, so never write client keys there.
+        const rootApiKeys = doc.getIn(CONFIG_PATHS.apiKeys.legacy, true);
+        const rootApiKeysIsCredentials = isMap(rootApiKeys);
+        const apiKeysPath = docHas(doc, CONFIG_PATHS.apiKeys.v8)
+          ? CONFIG_PATHS.apiKeys.v8
+          : docHas(doc, CONFIG_PATHS.apiKeys.legacy) && !rootApiKeysIsCredentials
+            ? CONFIG_PATHS.apiKeys.legacy
+            : preferV8
+              ? CONFIG_PATHS.apiKeys.v8
+              : CONFIG_PATHS.apiKeys.legacy;
+        // Only touch the key list when the field changed, so unrelated saves preserve
+        // its comments and formatting.
+        if (dirtyFields.has('apiKeysText')) {
+          const apiKeys = values.apiKeysText
+            .split('\n')
+            .map((key) => key.trim())
+            .filter(Boolean);
+          if (apiKeys.length > 0) {
+            doc.setIn(apiKeysPath, apiKeys);
+          } else if (docHas(doc, apiKeysPath)) {
+            doc.deleteIn(apiKeysPath);
+          }
+          deleteEmptyAncestors(doc, apiKeysPath);
         }
         deleteLegacyApiKeysProvider(doc);
 
-        setBooleanInDoc(doc, ['debug'], values.debug);
+        setBooleanInDoc(doc, pathOf(CONFIG_PATHS.debug), values.debug);
 
-        setBooleanInDoc(doc, ['commercial-mode'], values.commercialMode);
-        setBooleanInDoc(doc, ['usage-statistics-enabled'], values.usageStatisticsEnabled);
-        setBooleanInDoc(doc, ['logging-to-file'], values.loggingToFile);
-        setIntFromStringInDoc(doc, ['logs-max-total-size-mb'], values.logsMaxTotalSizeMb);
-        setIntFromStringInDoc(doc, ['error-logs-max-files'], values.errorLogsMaxFiles);
+        setBooleanInDoc(doc, pathOf(CONFIG_PATHS.commercialMode), values.commercialMode);
+        setBooleanInDoc(
+          doc,
+          pathOf(CONFIG_PATHS.usageStatisticsEnabled),
+          values.usageStatisticsEnabled
+        );
+        setBooleanInDoc(doc, pathOf(CONFIG_PATHS.loggingToFile), values.loggingToFile);
+        setIntFromStringInDoc(
+          doc,
+          pathOf(CONFIG_PATHS.logsMaxTotalSizeMb),
+          values.logsMaxTotalSizeMb
+        );
+        setIntFromStringInDoc(doc, pathOf(CONFIG_PATHS.errorLogsMaxFiles), values.errorLogsMaxFiles);
+        const redisRetentionPath = pathOf(CONFIG_PATHS.redisUsageQueueRetentionSeconds);
         if (
           shouldWriteManagedField(
             doc,
-            ['redis-usage-queue-retention-seconds'],
+            redisRetentionPath,
             dirtyFields,
             'redisUsageQueueRetentionSeconds'
           )
         ) {
           setIntFromStringInDoc(
             doc,
-            ['redis-usage-queue-retention-seconds'],
+            redisRetentionPath,
             values.redisUsageQueueRetentionSeconds
           );
         }
 
-        setStringInDoc(doc, ['proxy-url'], values.proxyUrl);
-        setBooleanInDoc(doc, ['force-model-prefix'], values.forceModelPrefix);
-        setBooleanInDoc(doc, ['passthrough-headers'], values.passthroughHeaders);
-        setIntFromStringInDoc(doc, ['request-retry'], values.requestRetry);
-        setIntFromStringInDoc(doc, ['max-retry-credentials'], values.maxRetryCredentials);
-        setIntFromStringInDoc(doc, ['max-retry-interval'], values.maxRetryInterval);
-        setBooleanInDoc(doc, ['disable-cooling'], values.disableCooling);
+        setStringInDoc(doc, pathOf(CONFIG_PATHS.proxyUrl), values.proxyUrl);
+        setBooleanInDoc(doc, pathOf(CONFIG_PATHS.forceModelPrefix), values.forceModelPrefix);
+        setBooleanInDoc(doc, pathOf(CONFIG_PATHS.passthroughHeaders), values.passthroughHeaders);
+        setIntFromStringInDoc(doc, pathOf(CONFIG_PATHS.requestRetry), values.requestRetry);
+        setIntFromStringInDoc(
+          doc,
+          pathOf(CONFIG_PATHS.maxRetryCredentials),
+          values.maxRetryCredentials
+        );
+        setIntFromStringInDoc(doc, pathOf(CONFIG_PATHS.maxRetryInterval), values.maxRetryInterval);
+        setBooleanInDoc(doc, pathOf(CONFIG_PATHS.disableCooling), values.disableCooling);
         setDisableImageGenerationInDoc(
           doc,
-          ['disable-image-generation'],
+          pathOf(CONFIG_PATHS.disableImageGeneration),
           values.disableImageGeneration
         );
-        setIntFromStringInDoc(doc, ['auth-auto-refresh-workers'], values.authAutoRefreshWorkers);
-        setBooleanInDoc(doc, ['ws-auth'], values.wsAuth);
-        setBooleanInDoc(doc, ['enable-gemini-cli-endpoint'], values.enableGeminiCliEndpoint);
-        if (
-          docHas(doc, ['antigravity-signature-cache-enabled']) ||
-          !values.antigravitySignatureCacheEnabled
-        ) {
-          doc.setIn(
-            ['antigravity-signature-cache-enabled'],
-            values.antigravitySignatureCacheEnabled
-          );
+        setIntFromStringInDoc(
+          doc,
+          pathOf(CONFIG_PATHS.authAutoRefreshWorkers),
+          values.authAutoRefreshWorkers
+        );
+        setBooleanInDoc(doc, pathOf(CONFIG_PATHS.wsAuth), values.wsAuth);
+        // The Gemini CLI internal endpoint toggle has no v8 destination anymore.
+        // Preserve a legacy key when present, never materialize one in a v8 file.
+        if (docHas(doc, GEMINI_CLI_ENDPOINT_PATH)) {
+          setBooleanInDoc(doc, GEMINI_CLI_ENDPOINT_PATH, values.enableGeminiCliEndpoint);
+        }
+        const signatureCachePath = pathOf(CONFIG_PATHS.antigravitySignatureCacheEnabled);
+        if (docHas(doc, signatureCachePath) || !values.antigravitySignatureCacheEnabled) {
+          doc.setIn(signatureCachePath, values.antigravitySignatureCacheEnabled);
         }
         setBooleanInDoc(
           doc,
-          ['antigravity-signature-bypass-strict'],
+          pathOf(CONFIG_PATHS.antigravitySignatureBypassStrict),
           values.antigravitySignatureBypassStrict
         );
 
+        const claudeHeaderPath = pathOf(CONFIG_PATHS.claudeHeaderDefaults);
         if (
-          docHas(doc, ['claude-header-defaults']) ||
+          docHas(doc, claudeHeaderPath) ||
           values.claudeHeaderUserAgent.trim() ||
           values.claudeHeaderPackageVersion.trim() ||
           values.claudeHeaderRuntimeVersion.trim() ||
@@ -1273,72 +1502,75 @@ export function useVisualConfig() {
           values.claudeHeaderTimeout.trim() ||
           values.claudeHeaderStabilizeDeviceProfile
         ) {
-          ensureMapInDoc(doc, ['claude-header-defaults']);
+          ensureMapInDoc(doc, claudeHeaderPath);
           setStringInDoc(
             doc,
-            ['claude-header-defaults', 'user-agent'],
+            [...claudeHeaderPath, 'user-agent'],
             values.claudeHeaderUserAgent
           );
           setStringInDoc(
             doc,
-            ['claude-header-defaults', 'package-version'],
+            [...claudeHeaderPath, 'package-version'],
             values.claudeHeaderPackageVersion
           );
           setStringInDoc(
             doc,
-            ['claude-header-defaults', 'runtime-version'],
+            [...claudeHeaderPath, 'runtime-version'],
             values.claudeHeaderRuntimeVersion
           );
-          setStringInDoc(doc, ['claude-header-defaults', 'os'], values.claudeHeaderOs);
-          setStringInDoc(doc, ['claude-header-defaults', 'arch'], values.claudeHeaderArch);
-          setStringInDoc(doc, ['claude-header-defaults', 'timeout'], values.claudeHeaderTimeout);
+          setStringInDoc(doc, [...claudeHeaderPath, 'os'], values.claudeHeaderOs);
+          setStringInDoc(doc, [...claudeHeaderPath, 'arch'], values.claudeHeaderArch);
+          setStringInDoc(doc, [...claudeHeaderPath, 'timeout'], values.claudeHeaderTimeout);
           setBooleanInDoc(
             doc,
-            ['claude-header-defaults', 'stabilize-device-profile'],
+            [...claudeHeaderPath, 'stabilize-device-profile'],
             values.claudeHeaderStabilizeDeviceProfile
           );
-          deleteIfMapEmpty(doc, ['claude-header-defaults']);
+          deleteIfMapEmpty(doc, claudeHeaderPath);
         }
 
+        const codexHeaderPath = pathOf(CONFIG_PATHS.codexHeaderDefaults);
         if (
-          docHas(doc, ['codex-header-defaults']) ||
+          docHas(doc, codexHeaderPath) ||
           values.codexHeaderUserAgent.trim() ||
           values.codexHeaderBetaFeatures.trim()
         ) {
-          ensureMapInDoc(doc, ['codex-header-defaults']);
-          setStringInDoc(doc, ['codex-header-defaults', 'user-agent'], values.codexHeaderUserAgent);
+          ensureMapInDoc(doc, codexHeaderPath);
           setStringInDoc(
             doc,
-            ['codex-header-defaults', 'beta-features'],
+            [...codexHeaderPath, 'user-agent'],
+            values.codexHeaderUserAgent
+          );
+          setStringInDoc(
+            doc,
+            [...codexHeaderPath, 'beta-features'],
             values.codexHeaderBetaFeatures
           );
-          deleteIfMapEmpty(doc, ['codex-header-defaults']);
+          deleteIfMapEmpty(doc, codexHeaderPath);
         }
 
+        // `quota-exceeded` stays a shared root in v8; only antigravity-credits moved
+        // to oauth.providers.antigravity.antigravity-credits.
+        const antigravityCreditsPath = pathOf(CONFIG_PATHS.antigravityCredits);
+        const writeAntigravityCredits = shouldWriteManagedField(
+          doc,
+          antigravityCreditsPath,
+          dirtyFields,
+          'quotaAntigravityCredits'
+        );
         if (
           docHas(doc, ['quota-exceeded']) ||
           !values.quotaSwitchProject ||
           !values.quotaSwitchPreviewModel ||
-          shouldWriteManagedField(
-            doc,
-            ['quota-exceeded', 'antigravity-credits'],
-            dirtyFields,
-            'quotaAntigravityCredits'
-          )
+          writeAntigravityCredits
         ) {
           ensureMapInDoc(doc, ['quota-exceeded']);
-          const writeQuotaAntigravityCredits = shouldWriteManagedField(
-            doc,
-            ['quota-exceeded', 'antigravity-credits'],
-            dirtyFields,
-            'quotaAntigravityCredits'
-          );
           doc.setIn(['quota-exceeded', 'switch-project'], values.quotaSwitchProject);
           doc.setIn(['quota-exceeded', 'switch-preview-model'], values.quotaSwitchPreviewModel);
-          if (writeQuotaAntigravityCredits) {
-            doc.setIn(['quota-exceeded', 'antigravity-credits'], values.quotaAntigravityCredits);
-          }
           deleteIfMapEmpty(doc, ['quota-exceeded']);
+        }
+        if (writeAntigravityCredits) {
+          doc.setIn(antigravityCreditsPath, values.quotaAntigravityCredits);
         }
 
         if (
@@ -1371,67 +1603,73 @@ export function useVisualConfig() {
             ? values.streaming.nonstreamKeepaliveInterval
             : '';
 
+        const streamingPath = pathOf(CONFIG_PATHS.streaming);
         const streamingDefined =
-          docHas(doc, ['streaming']) || keepaliveSeconds.trim() || bootstrapRetries.trim();
+          docHas(doc, streamingPath) || keepaliveSeconds.trim() || bootstrapRetries.trim();
         if (streamingDefined) {
-          ensureMapInDoc(doc, ['streaming']);
-          setIntFromStringInDoc(doc, ['streaming', 'keepalive-seconds'], keepaliveSeconds);
-          setIntFromStringInDoc(doc, ['streaming', 'bootstrap-retries'], bootstrapRetries);
-          deleteIfMapEmpty(doc, ['streaming']);
+          ensureMapInDoc(doc, streamingPath);
+          setIntFromStringInDoc(doc, [...streamingPath, 'keepalive-seconds'], keepaliveSeconds);
+          setIntFromStringInDoc(doc, [...streamingPath, 'bootstrap-retries'], bootstrapRetries);
+          deleteIfMapEmpty(doc, streamingPath);
         }
 
-        setIntFromStringInDoc(doc, ['nonstream-keepalive-interval'], nonstreamKeepaliveInterval);
+        setIntFromStringInDoc(
+          doc,
+          pathOf(CONFIG_PATHS.nonstreamKeepaliveInterval),
+          nonstreamKeepaliveInterval
+        );
 
+        const payloadPath = pathOf(CONFIG_PATHS.payload);
         if (
-          docHas(doc, ['payload']) ||
+          docHas(doc, payloadPath) ||
           values.payloadDefaultRules.length > 0 ||
           values.payloadDefaultRawRules.length > 0 ||
           values.payloadOverrideRules.length > 0 ||
           values.payloadOverrideRawRules.length > 0 ||
           values.payloadFilterRules.length > 0
         ) {
-          ensureMapInDoc(doc, ['payload']);
+          ensureMapInDoc(doc, payloadPath);
           if (values.payloadDefaultRules.length > 0) {
             doc.setIn(
-              ['payload', 'default'],
+              [...payloadPath, 'default'],
               serializePayloadRulesForYaml(values.payloadDefaultRules)
             );
-          } else if (docHas(doc, ['payload', 'default'])) {
-            doc.deleteIn(['payload', 'default']);
+          } else if (docHas(doc, [...payloadPath, 'default'])) {
+            doc.deleteIn([...payloadPath, 'default']);
           }
           if (values.payloadDefaultRawRules.length > 0) {
             doc.setIn(
-              ['payload', 'default-raw'],
+              [...payloadPath, 'default-raw'],
               serializeRawPayloadRulesForYaml(values.payloadDefaultRawRules)
             );
-          } else if (docHas(doc, ['payload', 'default-raw'])) {
-            doc.deleteIn(['payload', 'default-raw']);
+          } else if (docHas(doc, [...payloadPath, 'default-raw'])) {
+            doc.deleteIn([...payloadPath, 'default-raw']);
           }
           if (values.payloadOverrideRules.length > 0) {
             doc.setIn(
-              ['payload', 'override'],
+              [...payloadPath, 'override'],
               serializePayloadRulesForYaml(values.payloadOverrideRules)
             );
-          } else if (docHas(doc, ['payload', 'override'])) {
-            doc.deleteIn(['payload', 'override']);
+          } else if (docHas(doc, [...payloadPath, 'override'])) {
+            doc.deleteIn([...payloadPath, 'override']);
           }
           if (values.payloadOverrideRawRules.length > 0) {
             doc.setIn(
-              ['payload', 'override-raw'],
+              [...payloadPath, 'override-raw'],
               serializeRawPayloadRulesForYaml(values.payloadOverrideRawRules)
             );
-          } else if (docHas(doc, ['payload', 'override-raw'])) {
-            doc.deleteIn(['payload', 'override-raw']);
+          } else if (docHas(doc, [...payloadPath, 'override-raw'])) {
+            doc.deleteIn([...payloadPath, 'override-raw']);
           }
           if (values.payloadFilterRules.length > 0) {
             doc.setIn(
-              ['payload', 'filter'],
+              [...payloadPath, 'filter'],
               serializePayloadFilterRulesForYaml(values.payloadFilterRules)
             );
-          } else if (docHas(doc, ['payload', 'filter'])) {
-            doc.deleteIn(['payload', 'filter']);
+          } else if (docHas(doc, [...payloadPath, 'filter'])) {
+            doc.deleteIn([...payloadPath, 'filter']);
           }
-          deleteIfMapEmpty(doc, ['payload']);
+          deleteIfMapEmpty(doc, payloadPath);
         }
 
         return doc.toString({ indent: 2, lineWidth: 120, minContentWidth: 0 });
