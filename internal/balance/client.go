@@ -110,6 +110,15 @@ func (c *Client) Read(ctx context.Context, req Request, src Source) Result {
 	if field == "" {
 		field = defaultFieldForURL(src.URL)
 	}
+	// A Balance URL the user named with no Balance Path, and an endpoint
+	// whose reply has no default field: read by the reply's shape.
+	if field == "" {
+		text, errGeneric := readGeneric(body)
+		if errGeneric != nil {
+			return Result{Error: errGeneric.Error(), Status: status}
+		}
+		return Result{Text: text, Parts: splitGeneric(body), Status: status}
+	}
 	// new-api's key query: an unlimited key has no quota of its own, so read
 	// the account's quota where the relay tells it.
 	if field == newAPIKeyPath && urlPath(src.URL) == newAPIKeyUsage && strings.TrimSpace(req.BalancePath) == "" {

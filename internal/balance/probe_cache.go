@@ -46,6 +46,14 @@ func storeProbeCache(cacheKey, url string, ttl time.Duration) {
 	probeCache.entries[cacheKey] = probeEntry{url: url, until: time.Now().Add(ttl)}
 }
 
+// storeProbeCacheGeneric remembers an endpoint whose reply is read by its
+// shape rather than by a field path (generic.go).
+func storeProbeCacheGeneric(cacheKey, url string) {
+	probeCache.Lock()
+	defer probeCache.Unlock()
+	probeCache.entries[cacheKey] = probeEntry{url: url, until: time.Now().Add(probeHit), generic: true}
+}
+
 // clearProbeCache forgets every remembered probe, for tests and for a
 // configuration change that may have moved a relay.
 func clearProbeCache() {

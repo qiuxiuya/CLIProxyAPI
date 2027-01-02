@@ -65,6 +65,14 @@ func sourceFor(req Request) (Source, bool) {
 		return src, true
 	}
 
+	// OpenCode's Console tells a key's workspace what it has left: a Go
+	// plan's meters, or Zen's prepaid balance. Asked before the host
+	// switch because the same host serves both gateways (/zen/go and /zen,
+	// or /inference/go and /inference).
+	if src, ok := openCodeBalanceSource(req); ok {
+		return src, true
+	}
+
 	host := hostOf(req.BaseURL)
 	switch host {
 	case "api.deepseek.com":

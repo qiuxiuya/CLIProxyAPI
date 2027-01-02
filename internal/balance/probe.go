@@ -25,8 +25,19 @@ const (
 )
 
 // balanceProbes are the relay endpoints asked when a provider has no Balance
-// URL of its own: sub2api's key usage query first, then new-api's.
-var balanceProbes = []string{sub2APIKeyUsage, newAPIKeyUsage}
+// URL of its own: sub2api's key usage query and new-api's first, then the
+// usage and balance paths gates commonly answer a key on (OpenCode's
+// /inference/go/v1/usage and /inference/go/v1/balance, OpenAI-compatible
+// relays' /usage and /balance).
+var balanceProbes = []string{
+	sub2APIKeyUsage,
+	newAPIKeyUsage,
+	"/usage",
+	"/balance",
+	"/credits",
+	"/v1/balance",
+	"/v1/credits",
+}
 
 const (
 	probeHit  = 24 * time.Hour
@@ -35,8 +46,9 @@ const (
 )
 
 type probeEntry struct {
-	url   string
-	until time.Time
+	url     string
+	until   time.Time
+	generic bool // the reply is read by its shape, not by a path
 }
 
 // ProbeResult reports the outcome of an automatic relay balance probe.
@@ -46,6 +58,10 @@ type ProbeResult struct {
 	Field  string
 	Error  string
 	Status int
+	// Generic is set when the endpoint answered a reply this package has no
+	// dedicated reader for, to be read by its shape (generic.go): its meters,
+	// or the common names for what is left.
+	Generic bool
 }
 
 // ProbeBalance asks the well-known relay balance endpoints for a readable
@@ -71,10 +87,10 @@ func ProbeBalance(ctx context.Context, baseURL, key string, headers map[string]s
 			return ProbeResult{Error: "no relay balance endpoint answered a balance"}
 		}
 		field := defaultFieldForURL(cached.url)
-		if field == "" {
+		if field == "" && !cached.generic {
 			field = newAPIKeyPath
 		}
-		return ProbeResult{Found: true, URL: cached.url, Field: field}
+		return ProbeResult{Found: true, URL: cached.url, Field: field, Generic: cached.generic}
 	}
 
 	var lastErr string
@@ -92,17 +108,24 @@ func ProbeBalance(ctx context.Context, baseURL, key string, headers map[string]s
 				lastStatus = status
 				continue
 			}
-			field := defaultFieldForURL(candidate)
-			if field == "" {
-				field = newAPIKeyPath
-			}
-			if _, errRead := ReadPath(body, field); errRead != nil {
-				lastErr = errRead.Error()
-				lastStatus = status
+			// A path this package has a default for (new-api's quota fields,
+			// sub2api's unit-bearing reply) is read as that shape; any other
+			// endpoint is read by the shape of its reply (generic.go), which
+			// is how a vendor without code of its own is served.
+			if field := defaultFieldForURL(candidate); field != "" {
+				if _, errRead := ReadPath(body, field); errRead == nil {
+					storeProbeCache(cacheKey, candidate, probeHit)
+					return ProbeResult{Found: true, URL: candidate, Field: field, Status: status}
+				} else {
+					lastErr, lastStatus = errRead.Error(), status
+				}
 				continue
 			}
-			storeProbeCache(cacheKey, candidate, probeHit)
-			return ProbeResult{Found: true, URL: candidate, Field: field, Status: status}
+			if _, okShape := genericParts(body); okShape {
+				storeProbeCacheGeneric(cacheKey, candidate)
+				return ProbeResult{Found: true, URL: candidate, Status: status, Generic: true}
+			}
+			lastErr, lastStatus = errNoBalance.Error(), status
 		}
 	}
 	if ctx.Err() != nil {
@@ -121,7 +144,13 @@ func ProbeBalance(ctx context.Context, baseURL, key string, headers map[string]s
 
 // noProbeHosts are relays whose keys are told their balance some other way or
 // not at all, so a blind probe would only waste a request.
-var noProbeHosts = []string{"opencode.ai", "api.cline.bot", "api.synthetic.new"}
+//
+// opencode.ai is not among them: its gateway answers a key's usage at
+// /inference/go/v1/usage and its Console at /console/api/…, and a base URL
+// there is resolved to a known source before a probe is ever made
+// (opencode.go); probes of its other hosts find nothing and are cached as
+// misses.
+var noProbeHosts = []string{"api.cline.bot", "api.synthetic.new"}
 
 // probeLocal lets tests point a probe at a loopback relay, which production
 // never asks.
@@ -208,9 +237,28 @@ func ResolveSource(ctx context.Context, req Request, client *Client, probe bool)
 	if src, ok := sourceFor(probed); ok {
 		return src, true, nil
 	}
+	if result.Generic {
+		// an endpoint of a vendor without code of its own: the reply is read
+		// by its shape (generic.go)
+		return genericSource(result.URL), true, nil
+	}
 	return Source{
 		URL:    result.URL,
 		Field:  result.Field,
 		Method: "GET",
 	}, true, nil
+}
+
+// genericSource reads any endpoint's reply by its shape: the meters it tells,
+// else the common names for what is left of a balance (generic.go).
+func genericSource(url string) Source {
+	return Source{
+		URL:    url,
+		Method: "GET",
+		Read:   readGeneric,
+		Split:  splitGeneric,
+		// the reply's shape is understood, so it may be cached and shown
+		// without the user naming a Balance Path
+		KnownVendor: true,
+	}
 }
