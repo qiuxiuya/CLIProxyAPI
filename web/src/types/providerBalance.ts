@@ -9,6 +9,7 @@ export interface ProviderBalancePart {
   label?: string;
   text: string;
   percent?: number | null;
+  total?: string;
   error?: string;
 }
 

@@ -17,8 +17,9 @@ const normalizePart = (value: unknown): ProviderBalancePart | null => {
   const percentRaw = record.percent;
   const percent =
     typeof percentRaw === 'number' && Number.isFinite(percentRaw) ? percentRaw : undefined;
+  const total = typeof record.total === 'string' ? record.total : undefined;
   const error = typeof record.error === 'string' ? record.error : undefined;
-  return { label, text, percent: percent ?? null, error };
+  return { label, text, percent: percent ?? null, total, error };
 };
 
 const normalizeBalance = (value: unknown): ProviderBalance | null => {

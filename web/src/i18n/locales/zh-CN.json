@@ -2229,6 +2229,15 @@
     "refresh_failed": "{{name}} 余额刷新失败：{{message}}",
     "source_configured": "来自自定义余额地址",
     "source_known": "来自已知厂商余额接口",
-    "source_probe": "来自自动探测的余额接口"
+    "source_probe": "来自自动探测的余额接口",
+    "hide": "隐藏该供应商",
+    "unhide": "取消隐藏",
+    "hidden_button": "已隐藏 {{count}}",
+    "hidden_button_title": "查看已隐藏的供应商",
+    "hidden_title": "已隐藏的供应商",
+    "hidden_empty": "暂无隐藏的供应商",
+    "hidden_reason_user": "已手动隐藏",
+    "hidden_reason_failed": "无法获取余额",
+    "all_hidden": "所有供应商均已隐藏，可在“已隐藏”中恢复显示"
   }
 }

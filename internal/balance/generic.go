@@ -235,8 +235,10 @@ func meterPart(obj map[string]any, label string) (Part, bool) {
 	if limitScale > 1 {
 		// told in micro-cents: dollars
 		part.Text = money("$", left/limitScale)
+		part.Total = money("$", limit/limitScale)
 	} else {
 		part.Text = money("", left)
+		part.Total = money("", limit)
 	}
 	if limit > 0 {
 		share := used / limit * 100

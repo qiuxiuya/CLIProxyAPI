@@ -30,11 +30,8 @@ import {
   useConfigStore,
   useLanguageStore,
   useNotificationStore,
-  useQuotaStore,
   useThemeStore,
 } from '@/stores';
-import { useProviderBalances } from '@/hooks/useProviderBalances';
-import { formatRemainingBadge, summarizeRemaining } from '@/utils/quota/summary';
 import { triggerHeaderRefresh } from '@/hooks/useHeaderRefresh';
 import { useLocalStorage } from '@/hooks/useLocalStorage';
 import { useRequestMonitoringAvailability } from '@/hooks/useRequestMonitoringAvailability';
@@ -227,12 +224,6 @@ export function MainLayout() {
   const clearCache = useConfigStore((state) => state.clearCache);
   const requestMonitoringAvailability = useRequestMonitoringAvailability();
 
-  // Lowest remaining allowance across cached OAuth quota states and custom
-  // provider balances. The badge is hidden entirely when nothing is loaded.
-  useProviderBalances();
-  const quotaStore = useQuotaStore();
-  const remainingBadge = formatRemainingBadge(summarizeRemaining(quotaStore));
-
   const theme = useThemeStore((state) => state.theme);
   const setTheme = useThemeStore((state) => state.setTheme);
   const language = useLanguageStore((state) => state.language);
@@ -413,8 +404,6 @@ export function MainLayout() {
       path: '/quota',
       label: t('nav.quota_management'),
       icon: sidebarIcons.quota,
-      badge: remainingBadge,
-      badgeTitle: remainingBadge ? t('sidebar.remaining_tooltip') : undefined,
     },
     ...(requestMonitoringAvailability.available || requestMonitoringAvailability.checking
       ? [{ path: '/monitoring', label: t('nav.monitoring_center'), icon: sidebarIcons.monitoring }]
@@ -686,15 +675,10 @@ export function MainLayout() {
                 to={item.path}
                 className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                 onClick={() => setSidebarOpen(false)}
-                title={showSidebarLabels ? item.badgeTitle : item.label}
+                title={item.label}
               >
                 <span className="nav-icon">{item.icon}</span>
                 {showSidebarLabels && <span className="nav-label">{item.label}</span>}
-                {item.badge && showSidebarLabels && (
-                  <span className="nav-badge" title={item.badgeTitle}>
-                    {item.badge}
-                  </span>
-                )}
               </NavLink>
             ))}
           </div>

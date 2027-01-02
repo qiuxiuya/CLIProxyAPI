@@ -169,6 +169,98 @@
   background: color-mix(in srgb, var(--bg-secondary) 55%, transparent);
 }
 
+.providerBalanceCardActions {
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.providerBalanceAmounts {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-sm;
+  min-width: 0;
+}
+
+.providerBalanceRemaining {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.providerBalanceTotal {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.providerBalanceAllHidden {
+  padding: $spacing-md 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+.hiddenToggleButton:global(.btn.btn-sm) {
+  padding-inline: 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-secondary) 92%, transparent);
+  border-color: color-mix(in srgb, var(--border-color) 88%, transparent);
+  color: var(--text-primary);
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+}
+
+.hiddenProviderList {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.hiddenProviderItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $spacing-md;
+  padding: $spacing-sm $spacing-md;
+  border: 1px solid color-mix(in srgb, var(--border-color) 82%, transparent);
+  border-radius: $radius-md;
+  background: color-mix(in srgb, var(--bg-secondary) 55%, transparent);
+}
+
+.hiddenProviderInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hiddenProviderName {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.hiddenProviderReason {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.hiddenProviderEmpty {
+  padding: $spacing-md 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
 .providerBalanceSource {
   font-size: 11px;
   color: var(--text-tertiary);

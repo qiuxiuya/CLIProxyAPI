@@ -2253,6 +2253,15 @@
     "refresh_failed": "{{name}} 餘額重新整理失敗：{{message}}",
     "source_configured": "來自自訂餘額網址",
     "source_known": "來自已知廠商餘額介面",
-    "source_probe": "來自自動偵測的餘額介面"
+    "source_probe": "來自自動偵測的餘額介面",
+    "hide": "隱藏該供應商",
+    "unhide": "取消隱藏",
+    "hidden_button": "已隱藏 {{count}}",
+    "hidden_button_title": "查看已隱藏的供應商",
+    "hidden_title": "已隱藏的供應商",
+    "hidden_empty": "暫無隱藏的供應商",
+    "hidden_reason_user": "已手動隱藏",
+    "hidden_reason_failed": "無法取得餘額",
+    "all_hidden": "所有供應商均已隱藏，可在「已隱藏」中恢復顯示"
   }
 }

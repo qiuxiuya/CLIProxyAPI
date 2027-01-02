@@ -25,6 +25,9 @@ type Part struct {
 	Label   string   `json:"label,omitempty"`
 	Text    string   `json:"text"`
 	Percent *float64 `json:"percent,omitempty"`
+	// Total is the full allowance the part is counted against, when the source
+	// tells one (e.g. a meter's limit). Text stays the remaining amount.
+	Total string `json:"total,omitempty"`
 	// Error explains why this part could not be read, its Text then "—".
 	Error string `json:"error,omitempty"`
 }

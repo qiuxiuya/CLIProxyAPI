@@ -2229,6 +2229,15 @@
     "refresh_failed": "Failed to refresh {{name}} balance: {{message}}",
     "source_configured": "From custom balance URL",
     "source_known": "From known vendor balance API",
-    "source_probe": "From auto-detected balance endpoint"
+    "source_probe": "From auto-detected balance endpoint",
+    "hide": "Hide provider",
+    "unhide": "Unhide",
+    "hidden_button": "Hidden {{count}}",
+    "hidden_button_title": "View hidden providers",
+    "hidden_title": "Hidden providers",
+    "hidden_empty": "No hidden providers",
+    "hidden_reason_user": "Hidden manually",
+    "hidden_reason_failed": "Balance unavailable",
+    "all_hidden": "All providers are hidden. Restore them from the hidden list."
   }
 }

@@ -43,10 +43,14 @@ func TestGenericReadsMeters(t *testing.T) {
 	if !ok || len(parts) != 3 {
 		t.Fatalf("parts = %+v ok=%v", parts, ok)
 	}
-	want := []struct{ label, text string }{{"5h", "$11.54"}, {"week", "$20.63"}, {"month", "$32.04"}}
+	want := []struct{ label, text, total string }{
+		{"5h", "$11.54", "$12.00"},
+		{"week", "$20.63", "$30.00"},
+		{"month", "$32.04", "$60.00"},
+	}
 	for i, w := range want {
-		if parts[i].Label != w.label || parts[i].Text != w.text {
-			t.Errorf("part %d = %+v, want %s %s", i, parts[i], w.label, w.text)
+		if parts[i].Label != w.label || parts[i].Text != w.text || parts[i].Total != w.total {
+			t.Errorf("part %d = %+v, want %s %s/%s", i, parts[i], w.label, w.text, w.total)
 		}
 		if parts[i].Percent == nil {
 			t.Errorf("part %d: no share used", i)
